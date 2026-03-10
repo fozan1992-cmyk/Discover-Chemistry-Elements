@@ -1,0 +1,2098 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استكشف العناصر والأطياف والمركبات</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        /* ====================================================
+           تنسيقات التطبيق الأول: مستكشف العناصر
+           ==================================================== */
+    
+        #elements-app {
+            font-family: 'Noto Sans Arabic', sans-serif;
+            background: #020617; 
+            color: white; 
+            margin: 0; 
+            overflow: hidden; 
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+        }
+        
+        .glass-ui { 
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(20px); 
+            border: 1px solid rgba(255,255,255,0.1); 
+        }
+        
+        .main-header { 
+            position: fixed;
+            top: 20px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+            z-index: 100; 
+            text-align: center; 
+            pointer-events: none;
+        }
+        
+        .main-header h1 { 
+            font-size: 2.3rem;
+            font-weight: 900; 
+            background: linear-gradient(to bottom, #fff, #38bdf8);
+            -webkit-background-clip: text; 
+            -webkit-text-fill-color: transparent; 
+            letter-spacing: -1px;
+        }
+        
+        .sidebar-right { 
+            width: 380px;
+            height: calc(100vh - 40px); 
+            position: fixed; 
+            right: 20px; 
+            top: 20px; 
+            z-index: 40; 
+            padding: 25px; 
+            border-radius: 24px; 
+            overflow-y: auto;
+        }
+        
+        .left-bottom-container { 
+            position: fixed;
+            bottom: 20px; 
+            left: 20px; 
+            z-index: 45; 
+            width: 320px; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 10px;
+        }
+        
+        .ion-logic-panel { 
+            border-top: 2px solid rgba(14, 165, 233, 0.3);
+            padding-top: 10px;
+            margin-top: 10px; 
+        }
+        
+        .periodic-launcher { 
+            position: fixed;
+            top: 25px; 
+            left: 25px; 
+            z-index: 60; 
+            padding: 12px; 
+            border-radius: 15px; 
+            cursor: pointer;
+        }
+
+        .spectra-launcher { 
+            position: fixed;
+            top: 25px; 
+            left: 85px; 
+            z-index: 60;
+            padding: 12px; 
+            border-radius: 15px; 
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #fff;
+            background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(14, 165, 233, 0.4));
+            border: 1px solid rgba(0, 229, 255, 0.4);
+            transition: all 0.3s ease;
+        }
+        .spectra-launcher:hover {
+            background: linear-gradient(135deg, rgba(0, 229, 255, 0.4), rgba(14, 165, 233, 0.6));
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(0, 229, 255, 0.3);
+        }
+
+        /* الزر الجديد لتطبيق المركبات */
+        .compounds-launcher {
+            position: fixed;
+            top: 25px; 
+            left: 215px; /* مجاور لأيقونة الأطياف */
+            z-index: 60;
+            padding: 12px; 
+            border-radius: 15px; 
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #fff;
+            background: linear-gradient(135deg, rgba(247, 127, 0, 0.2), rgba(214, 40, 40, 0.4));
+            border: 1px solid rgba(247, 127, 0, 0.4);
+            transition: all 0.3s ease;
+        }
+        .compounds-launcher:hover {
+            background: linear-gradient(135deg, rgba(247, 127, 0, 0.4), rgba(214, 40, 40, 0.6));
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(247, 127, 0, 0.3);
+        }
+
+        /* صندوق البحث الجديد */
+        .search-box {
+            position: fixed;
+            top: 85px; /* تم التعديل لتكون أسفل محلل الأطياف */
+            left: 20px; /* تم التعديل لتطابق موقع محلل الأطياف */
+            z-index: 60;
+            padding: 8px 15px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s ease;
+        }
+        .search-box input {
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-family: 'Noto Sans Arabic', sans-serif;
+            font-size: 12px;
+            outline: none;
+            width: 150px;
+        }
+        .search-box input::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+        .search-results {
+            position: absolute;
+            top: 50px;
+            left: 0;
+            width: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(14, 165, 233, 0.3);
+            border-radius: 12px;
+            max-height: 250px;
+            overflow-y: auto;
+            display: none;
+            flex-direction: column;
+            z-index: 100;
+        }
+        .search-item {
+            padding: 10px 15px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            transition: background 0.2s;
+        }
+        .search-item:last-child {
+            border-bottom: none;
+        }
+        .search-item:hover {
+            background: rgba(14, 165, 233, 0.3);
+        }
+        
+        .atomic-controller { 
+            position: fixed;
+            bottom: 30px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+            z-index: 50;
+            display: flex; 
+            align-items: center; 
+            gap: 15px; 
+            padding: 10px 30px; 
+            border-radius: 50px;
+        }
+        
+        #periodicMenu { 
+            position: fixed;
+            inset: 0; 
+            background: rgba(2, 6, 23, 0.98); 
+            z-index: 110; 
+            display: none; 
+            align-items: center; 
+            justify-content: center;
+        }
+        
+        .periodic-wrapper { 
+            width: 95vw;
+            height: 90vh; 
+            overflow: auto; 
+            padding: 20px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center;
+        }
+
+        .element-grid { 
+            display: grid;
+            grid-template-columns: repeat(18, minmax(45px, 60px)); 
+            grid-auto-rows: minmax(45px, 60px);
+            gap: 6px; 
+            margin-top: 20px;
+        }
+        
+        .periodic-cell { 
+            position: relative;
+            border-radius: 8px; 
+            cursor: pointer; 
+            transition: all 0.2s; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: center; 
+            align-items: center; 
+            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(255,255,255,0.03); 
+        }
+        
+        .periodic-cell:hover { 
+            transform: scale(1.1);
+            z-index: 10; 
+            background: rgba(14, 165, 233, 0.2); 
+            border-color: #38bdf8; 
+        }
+        
+        .type-metal { border-color: rgba(16, 185, 129, 0.6);
+            background: rgba(16, 185, 129, 0.15); } 
+        .type-metalloid { border-color: rgba(245, 158, 11, 0.6);
+            background: rgba(245, 158, 11, 0.15); } 
+        .type-nonmetal { border-color: rgba(239, 68, 68, 0.6);
+            background: rgba(239, 68, 68, 0.15); } 
+        
+        sup { font-size: 0.75em;
+            color: #38bdf8; font-weight: bold; }
+        .activity-bar { height: 6px; border-radius: 3px; background: #1e293b;
+            overflow: hidden; margin-top: 5px; }
+        
+        ::-webkit-scrollbar { width: 6px;
+            height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #0ea5e9; border-radius: 10px;
+        }
+        ::-webkit-scrollbar-track { background: #020617;
+        }
+
+
+        /* ====================================================
+           تنسيقات التطبيق الثاني: محلل الأطياف
+           ==================================================== */
+        :root {
+            --bg-deep: #05050a;
+            --panel-bg: rgba(15, 15, 22, 0.75);
+            --electron: #00e5ff;
+            --danger: #ff3366; 
+            --success: #00ffcc;  
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --border-light: rgba(255, 255, 255, 0.08);
+            --emit-color: transparent;
+            --glow-in: 0px;
+            --glow-out: 0px;
+
+            /* متغيرات التطبيق الثالث (المركبات) */
+            --comp-primary-dark: #003049;
+            --comp-primary-light: #00507a;
+            --comp-accent-red: #d62828;
+            --comp-orange: #f77f00;
+            --comp-yellow: #fcbf49;
+            --comp-bg-light: #eae2b7;
+            --comp-bg-body: #f4f7f6;
+            --comp-surface-white: #ffffff;
+            --comp-text-main: #333333;
+            --comp-border-color: #e2e8f0;
+            --comp-shadow-sm: 0 4px 6px rgba(0, 0, 0, 0.05);
+            --comp-shadow-md: 0 10px 25px rgba(0, 48, 73, 0.1);
+            --comp-shadow-lg: 0 20px 40px rgba(0, 48, 73, 0.15);
+        }
+
+        #spectra-app {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--bg-deep);
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(0, 229, 255, 0.03) 0%, transparent 50%),
+                linear-gradient(0deg, rgba(0,0,0,0.8) 0%, transparent 100%);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 99999;
+        }
+
+        #spectra-app .sidebar {
+            flex: 1;
+            min-width: 350px;
+            max-width: 400px;
+            background: var(--panel-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 30px;
+            border-right: 1px solid var(--border-light);
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            overflow-y: auto;
+            z-index: 10;
+            box-shadow: -10px 0 30px rgba(0,0,0,0.5);
+            position: relative;
+        }
+
+        #spectra-app .sidebar::-webkit-scrollbar { width: 6px;
+        }
+        #spectra-app .sidebar::-webkit-scrollbar-track { background: rgba(0,0,0,0.2);
+        }
+        #spectra-app .sidebar::-webkit-scrollbar-thumb { background: var(--electron); border-radius: 10px;
+        }
+
+        #spectra-app h3 {
+            color: var(--electron);
+            margin: 0; 
+            text-align: center;
+            font-weight: 900; 
+            letter-spacing: 1px; 
+            text-shadow: 0 0 20px rgba(0, 229, 255, 0.3);
+            margin-top: 30px;
+        }
+
+        #spectra-app .input-group { display: flex; flex-direction: column; gap: 8px;
+        }
+        #spectra-app label { font-size: 0.9rem; color: var(--text-muted); font-weight: 700;
+        }
+
+        #spectra-app select {
+            appearance: none;
+            background: rgba(0, 0, 0, 0.5); 
+            color: white;
+            border: 1px solid var(--border-light); 
+            padding: 12px 15px; 
+            border-radius: 10px;
+            font-family: 'Cairo', sans-serif;
+            font-size: 1rem; 
+            cursor: pointer; 
+            transition: 0.3s;
+        }
+        #spectra-app select:hover, #spectra-app select:focus { 
+            border-color: var(--electron);
+            box-shadow: 0 0 15px rgba(0, 229, 255, 0.2); 
+            outline: none;
+        }
+
+        #spectra-app .signal-box { 
+            display: flex;
+            justify-content: space-around; 
+            padding: 15px;
+            background: rgba(0,0,0,0.3); 
+            border-radius: 15px;
+        }
+
+        #spectra-app .indicator-circle {
+            width: 60px;
+            height: 60px; 
+            border: 2px solid rgba(255,255,255,0.1); 
+            border-radius: 50%;
+            position: relative; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center;
+            opacity: 0.3; 
+            transition: 0.5s;
+            overflow: hidden; 
+            background: rgba(255,255,255,0.02);
+        }
+        #spectra-app .active-signal { 
+            opacity: 1;
+            border-color: currentColor;
+            box-shadow: 0 0 25px currentColor, inset 0 0 15px currentColor;
+        }
+
+        #spectra-app .arrow-out, #spectra-app .arrow-in { width: 3px; position: absolute;
+        }
+        #spectra-app .arrow-out { background: var(--danger); bottom: 50%; animation: move-out 1.5s infinite;
+        }
+        #spectra-app .arrow-out::before { 
+            content: '';
+            position: absolute; top: -2px; left: -5px;
+            border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid var(--danger);
+        }
+
+        #spectra-app .arrow-in { background: var(--success); top: 0; animation: move-in 1.5s infinite;
+        }
+        #spectra-app .arrow-in::after { 
+            content: '';
+            position: absolute; bottom: -2px; left: -5px;
+            border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 10px solid var(--success);
+        }
+
+        @keyframes move-out { 
+            0% { height: 0;
+            opacity: 0; } 
+            50% { height: 25px;
+            opacity: 1; } 
+            100% { height: 30px;
+            opacity: 0; transform: translateY(-5px); } 
+        }
+        @keyframes move-in { 
+            0% { transform: translateY(-30px);
+            opacity: 0; } 
+            50% { transform: translateY(-5px);
+            opacity: 1; } 
+            100% { transform: translateY(0);
+            opacity: 0; } 
+        }
+
+        #spectra-app .result-card {
+            background: linear-gradient(145deg, rgba(20,20,30,0.8), rgba(10,10,15,0.9));
+            padding: 15px; border-radius: 12px; border: 1px solid var(--border-light);
+            border-top: 4px solid var(--border-light); transition: 0.5s; font-size: 0.9rem; line-height: 1.8;
+        }
+        #spectra-app .color-label { 
+            display: inline-block;
+            padding: 4px 12px; border-radius: 6px; margin-top: 5px; font-weight: 900; box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        #spectra-app .student-guide {
+            background: rgba(0, 229, 255, 0.05);
+            border-right: 3px solid var(--electron);
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            margin-top: 5px;
+        }
+        #spectra-app .student-guide h4 { margin: 0 0 10px 0; color: var(--electron);
+        font-size: 1rem; }
+        #spectra-app .student-guide p { margin: 0 0 8px 0;
+        }
+        #spectra-app .student-guide p:last-child { margin: 0;
+        }
+
+        #spectra-app .footer-note {
+            margin-top: auto;
+            padding-top: 15px;
+            border-top: 1px solid var(--border-light);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-align: center;
+            line-height: 1.6;
+        }
+        #spectra-app .email-link {
+            color: var(--electron);
+            text-decoration: none;
+            font-weight: bold;
+            display: inline-block;
+            margin-top: 5px;
+            padding: 5px 10px;
+            background: rgba(0, 229, 255, 0.1);
+            border-radius: 5px;
+            transition: 0.3s;
+        }
+        #spectra-app .email-link:hover { background: rgba(0, 229, 255, 0.2);
+        }
+
+        #spectra-app .viewport {
+            flex: 2.5;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1;
+        }
+
+        #spectra-app #emission-glow {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: radial-gradient(circle at center,
+                transparent 0%,
+                transparent calc(var(--glow-in) - 1px),
+                var(--emit-color) var(--glow-in),
+                var(--emit-color) var(--glow-out),
+                transparent calc(var(--glow-out) + 
+                1px),
+                transparent 100%
+            );
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.8s ease, background 0.8s ease;
+            mix-blend-mode: screen; z-index: 1;
+        }
+
+        #spectra-app .atom-system { position: relative; display: flex; justify-content: center; align-items: center;
+        z-index: 5; }
+
+        #spectra-app .nucleus {
+            width: 32px;
+            height: 32px;
+            background: radial-gradient(circle at 30% 30%, #ff8a8a, #ff003c);
+            border-radius: 50%; position: absolute;
+            box-shadow: 0 0 30px rgba(255, 0, 60, 0.6), inset 0 0 10px rgba(255,255,255,0.5); z-index: 10;
+        }
+
+        #spectra-app .orbit {
+            position: absolute;
+            border: 1px dashed rgba(0, 229, 255, 0.15); border-radius: 50%;
+            pointer-events: none; box-shadow: 0 0 15px rgba(0, 229, 255, 0.02) inset;
+        }
+
+        #spectra-app .orbit-label {
+            position: absolute;
+            top: 50%; right: 0; transform: translate(50%, -50%);
+            background: var(--bg-deep); color: rgba(0, 229, 255, 0.9); font-size: 12px;
+            font-weight: 900;
+            padding: 2px 5px; border-radius: 4px; box-shadow: 0 0 5px rgba(0,0,0,0.8);
+        }
+
+        #spectra-app .pendulum-container {
+            position: absolute;
+            display: flex; justify-content: center; align-items: center;
+            animation: quantum-swing 3s ease-in-out infinite; z-index: 15;
+        }
+
+        #spectra-app .electron-cloud {
+            width: 16px;
+            height: 16px; background: #fff; border-radius: 50%;
+            position: absolute; top: 0; transform: translateY(-50%);
+            box-shadow: 0 0 10px #fff, 0 0 20px var(--electron), 0 0 40px var(--electron);
+        }
+
+        @keyframes quantum-swing {
+            0%, 100% { width: var(--r1);
+            height: var(--r1); }
+            50% { width: var(--r2); height: var(--r2);
+            }
+        }
+
+        .back-btn {
+            position: absolute;
+            top: 15px; right: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid var(--border-light);
+            padding: 5px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+            font-weight: bold;
+            font-size: 0.8rem;
+            transition: 0.3s;
+            z-index: 100;
+        }
+        .back-btn:hover { background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* ====================================================
+           تنسيقات التطبيق الثالث: المركبات والشقوق
+           ==================================================== */
+        #compounds-app {
+            font-family: 'Cairo', sans-serif;
+            background: linear-gradient(135deg, var(--comp-bg-body) 0%, #e2e8f0 100%);
+            color: var(--comp-text-main);
+            margin: 0;
+            padding: 30px 15px;
+            min-height: 100vh;
+            width: 100vw;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 99999;
+            overflow-y: auto;
+        }
+
+        #compounds-app .container {
+            max-width: 1100px;
+            margin: auto;
+            background: var(--comp-surface-white);
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: var(--comp-shadow-lg);
+            border: 1px solid rgba(255,255,255,0.8);
+            position: relative;
+            margin-top: 40px;
+        }
+
+        #compounds-app h1 { 
+            text-align: center;
+            color: var(--comp-primary-dark); 
+            font-weight: 900; 
+            margin-bottom: 40px;
+            font-size: 2.2rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.05);
+        }
+
+        #compounds-app .nav-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+        }
+
+        #compounds-app .tab-btn {
+            padding: 14px 30px;
+            border: 2px solid transparent;
+            border-radius: 50px;
+            background: #f8fafc;
+            color: #64748b;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+            font-weight: 700;
+            font-size: 1rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: var(--comp-shadow-sm);
+        }
+
+        #compounds-app .tab-btn:hover {
+            transform: translateY(-2px);
+            background: #e2e8f0;
+            color: var(--comp-primary-dark);
+            box-shadow: var(--comp-shadow-md);
+        }
+
+        #compounds-app .tab-btn.active {
+            background: linear-gradient(135deg, var(--comp-primary-dark), var(--comp-primary-light));
+            color: white;
+            box-shadow: 0 8px 20px rgba(0, 48, 73, 0.3);
+        }
+
+        #compounds-app .tab-content { 
+            display: none;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        #compounds-app .tab-content.active { display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0;
+            transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0);
+            }
+        }
+
+        #compounds-app .selection-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-bottom: 35px;
+        }
+
+        #compounds-app .input-card {
+            background: #f8fafc;
+            padding: 25px;
+            border-radius: 20px;
+            border: 1px solid var(--comp-border-color);
+            box-shadow: var(--comp-shadow-sm);
+            transition: transform 0.3s ease;
+        }
+
+        #compounds-app .input-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--comp-shadow-md);
+        }
+
+        #compounds-app .input-card label {
+            font-weight: 700;
+            color: var(--comp-primary-dark);
+            display: block;
+            margin-bottom: 12px;
+            font-size: 1.1rem;
+        }
+
+        #compounds-app select, #compounds-app input {
+            width: 100%;
+            padding: 14px 16px;
+            border-radius: 12px;
+            border: 2px solid var(--comp-border-color);
+            background-color: white;
+            font-size: 16px;
+            font-family: 'Cairo', sans-serif;
+            font-weight: 600;
+            color: var(--comp-text-main);
+            transition: all 0.3s ease;
+            box-sizing: border-box;
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23003049%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+            background-repeat: no-repeat;
+            background-position: left 15px top 50%;
+            background-size: 12px auto;
+        }
+
+        #compounds-app select:focus, #compounds-app input:focus {
+            outline: none;
+            border-color: var(--comp-yellow);
+            box-shadow: 0 0 0 4px rgba(252, 191, 73, 0.2);
+        }
+
+        #compounds-app optgroup {
+            font-weight: 700;
+            color: var(--comp-primary-light);
+        }
+
+        #compounds-app .lab-bench {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            background: linear-gradient(to bottom, #ffffff, #f1f5f9);
+            padding: 40px;
+            border-radius: 24px;
+            border: 1px solid var(--comp-border-color);
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.02), var(--comp-shadow-sm);
+            position: relative;
+            flex-wrap: wrap;
+            gap: 30px;
+        }
+
+        #compounds-app .info-panel {
+            flex: 1;
+            min-width: 250px;
+        }
+
+        #compounds-app .info-panel h2 {
+            color: var(--comp-primary-dark);
+            margin: 10px 0;
+            font-size: 1.8rem;
+        }
+
+        #compounds-app .info-panel p {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin: 8px 0;
+            background: white;
+            padding: 10px 15px;
+            border-radius: 10px;
+            border-right: 4px solid var(--comp-yellow);
+            box-shadow: var(--comp-shadow-sm);
+        }
+
+        #compounds-app .test-tube-container {
+            width: 80px;
+            height: 250px;
+            border: 4px solid rgba(255, 255, 255, 0.6);
+            border-bottom-left-radius: 40px;
+            border-bottom-right-radius: 40px;
+            position: relative;
+            background: linear-gradient(to right, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.5) 20%, rgba(255, 255, 255, 0.1) 100%);
+            box-shadow: 
+                inset -5px 0 15px rgba(0,0,0,0.05),
+                inset 5px 0 15px rgba(255,255,255,0.8),
+                0 15px 25px rgba(0,0,0,0.1);
+            overflow: hidden;
+            backdrop-filter: blur(2px);
+        }
+
+        #compounds-app .test-tube-container::before {
+            content: '';
+            position: absolute;
+            top: 5px;
+            left: 10px;
+            width: 15px;
+            height: 90%;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.8), rgba(255,255,255,0));
+            border-radius: 10px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #compounds-app .liquid {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 60%;
+            background: #e3f2fd;
+            transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: inset 0 5px 10px rgba(255,255,255,0.4);
+            z-index: 1;
+        }
+
+        #compounds-app .precipitate {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 0%;
+            transition: all 1s ease-in-out;
+            filter: blur(2px) contrast(1.2);
+            opacity: 0.95;
+            z-index: 2;
+        }
+
+        #compounds-app .bubbles {
+            position: absolute;
+            bottom: 15%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            height: 50%;
+            display: none;
+            z-index: 5;
+        }
+
+        #compounds-app .bubble {
+            position: absolute;
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), rgba(255,255,255,0.4));
+            border-radius: 50%;
+            animation: rise 1s infinite ease-in;
+            box-shadow: 0 0 2px rgba(255,255,255,0.8);
+        }
+
+        #compounds-app .equation-display { 
+            background: linear-gradient(135deg, var(--comp-primary-dark), #001f30);
+            color: white; 
+            padding: 40px; 
+            border-radius: 20px; 
+            text-align: center; 
+            margin: 30px 0; 
+            direction: ltr;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5), var(--comp-shadow-md);
+            position: relative;
+            overflow: hidden;
+        }
+
+        #compounds-app .equation-display::after {
+            content: '🧪';
+            position: absolute;
+            font-size: 150px;
+            opacity: 0.05;
+            right: -20px;
+            top: -20px;
+            transform: rotate(15deg);
+        }
+
+        #compounds-app .formula-text { 
+            font-size: 3rem;
+            font-weight: 900; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+            gap: 15px; 
+            text-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            flex-wrap: wrap;
+        }
+
+        #compounds-app .arrow { color: var(--comp-yellow); font-size: 3.5rem; margin: 0 10px;
+        }
+        
+        #compounds-app .results-section { 
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); 
+            gap: 30px; 
+            margin-top: 40px;
+        }
+
+        #compounds-app .triangle-box { 
+            background: var(--comp-surface-white);
+            padding: 30px 20px; 
+            border-radius: 20px;
+            box-shadow: var(--comp-shadow-md); 
+            text-align: center;
+            border: 1px solid var(--comp-border-color);
+        }
+
+        #compounds-app .triangle-box h3 {
+            color: var(--comp-primary-dark);
+            margin-top: 0;
+            margin-bottom: 25px;
+            font-size: 1.4rem;
+        }
+
+        #compounds-app .tri-shape { 
+            width: 220px;
+            height: 190px; 
+            margin: 0 auto 25px; 
+            position: relative; 
+            background: linear-gradient(135deg, var(--comp-primary-dark), var(--comp-primary-light)); 
+            clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+            display: flex;
+            justify-content: center; 
+            box-shadow: 0 10px 15px rgba(0,0,0,0.2);
+        }
+
+        #compounds-app .tri-top { position: absolute;
+            top: 15%; left: 0; width: 100%; text-align: center; font-size: 24px; color: var(--comp-yellow); font-weight: 900;
+            line-height: 1.1;}
+        #compounds-app .tri-bottom-left { position: absolute; bottom: 10%; left: 8%; width: 35%;
+            text-align: center; color: white; font-size: 20px; font-weight: bold; line-height: 1.1;}
+        #compounds-app .tri-bottom-right { position: absolute;
+            bottom: 10%; right: 8%; width: 35%; text-align: center; color: white; font-size: 20px; font-weight: bold;
+            line-height: 1.1;}
+        #compounds-app .unit-text { display: block; font-size: 13px; color: #f8fafc; font-weight: 600;
+            margin-top: 2px; }
+        
+        #compounds-app .divider-h { position: absolute;
+            top: 55%; width: 55%; height: 3px; background: rgba(255,255,255,0.3); border-radius: 2px;}
+        #compounds-app .divider-v { position: absolute;
+            bottom: 0; left: 50%; width: 3px; height: 45%; background: rgba(255,255,255,0.3);
+            border-radius: 2px;}
+        
+        #compounds-app .tag { 
+            display: inline-block;
+            padding: 8px 20px; 
+            border-radius: 50px;
+            background: var(--comp-yellow); 
+            color: var(--comp-primary-dark);
+            font-weight: 900; 
+            margin-bottom: 15px;
+            font-size: 0.9rem;
+            letter-spacing: 0.5px;
+            box-shadow: 0 4px 6px rgba(252, 191, 73, 0.3);
+        }
+
+        #compounds-app .calc-info {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--comp-accent-red);
+            background: #fff0f0;
+            padding: 10px;
+            border-radius: 12px;
+            direction: ltr;
+        }
+
+        @media (max-width: 768px) {
+            #compounds-app .formula-text { font-size: 2rem;
+            }
+            #compounds-app .arrow { font-size: 2.5rem;
+            }
+            #compounds-app .lab-bench { flex-direction: column; text-align: center;
+            }
+            #compounds-app .info-panel p { text-align: right;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="elements-app" dir="ltr">
+        
+        <div class="main-header">
+            <h1 class="drop-shadow-2xl"> العناصر الكيميائية</h1>
+            <p class="text-sky-400 text-xs font-bold tracking-widest uppercase opacity-70">مختبر الفيزياء والكيمياء الذرية</p>
+        </div>
+
+        <div class="periodic-launcher glass-ui hover:bg-sky-500/20 shadow-lg" onclick="toggleMenu()" title="الجدول الدوري">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2.5"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+        </div>
+
+        <div class="spectra-launcher glass-ui" onclick="toggleApps('spectra')" title="محلل الأطياف الذري">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><line x1="21.17" y1="8" x2="12" y2="8"></line><line x1="3.95" y1="6.06" x2="8.54" y2="14"></line><line x1="10.88" y1="21.94" x2="15.46" y2="14"></line></svg>
+            <span dir="rtl">محلل الأطياف</span>
+        </div>
+
+        <div class="compounds-launcher glass-ui" onclick="toggleApps('compounds')" title="المركبات والشقوق">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H15M10 3V8L3 21H21L14 8V3M10 14H14"/></svg>
+            <span dir="rtl">المركبات والشقوق</span>
+        </div>
+
+        <div class="search-box glass-ui">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="text" id="elementSearch" dir="rtl" placeholder="بحث بالاسم أو الرمز..." oninput="handleSearch()" onfocus="handleSearch()">
+            <div id="searchResults" class="search-results" dir="rtl"></div>
+        </div>
+
+        <div id="periodicMenu" onclick="toggleMenu()">
+            <div class="periodic-wrapper" onclick="event.stopPropagation()">
+                <h2 class="text-3xl font-black mb-2 text-sky-400">الجدول الدوري للعناصر</h2>
+                <p class="text-xs text-slate-400 mb-6">اضغط على أي عنصر لعرض تركيبه الذري</p>
+                
+                <div class="flex gap-4 mb-4 text-xs font-bold">
+                    <div class="flex items-center gap-1"><div class="w-3 h-3 rounded bg-emerald-500/50 border border-emerald-500"></div><span class="text-white">فلزات</span></div>
+                    <div class="flex items-center gap-1"><div class="w-3 h-3 rounded bg-amber-500/50 border border-amber-500"></div><span class="text-white">أشباه فلزات</span></div>
+                    <div class="flex items-center gap-1"><div class="w-3 h-3 rounded bg-red-500/50 border border-red-500"></div><span class="text-white">لا فلزات</span></div>
+                </div>
+
+                <div class="element-grid" id="gridItems"></div>
+            </div>
+        </div>
+
+        <div class="left-bottom-container" dir="rtl">
+            <div class="glass-ui p-5 rounded-2xl shadow-2xl border border-white/5">
+                <h3 class="text-[10px] font-black text-sky-400 mb-4 tracking-widest uppercase">السلوك الكيميائي والأيونات</h3>
+           
+                <div id="shellUI"></div>
+                <div class="mt-4 p-3 bg-white/5 rounded-xl">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[9px] text-slate-400">توزيع SPDF:</span>
+                        <span id="spdfDisplay" class="text-xs font-mono font-bold text-sky-300" dir="ltr"></span>
+                    </div>
+                    <div id="ionLogic" class="ion-logic-panel text-[11px] leading-relaxed"></div>
+                </div>
+                <div class="mt-4">
+                    <div class="flex justify-between text-[9px] font-bold mb-1">
+                        <span class="text-slate-400 uppercase">عامل النشاط الكيميائي</span>
+                        <span id="activityLevel" class="text-sky-400"></span>
+                    </div>
+                    <div class="activity-bar">
+                        <div id="activityFill" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-1000"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar-right glass-ui" dir="rtl">
+            <img id="elImg" src="" class="w-full h-44 object-cover rounded-2xl mb-5 border-2 border-sky-500/20">
+            <div class="flex justify-between items-center mb-2">
+                <div>
+                    <h2 id="nameAr" class="text-4xl font-black text-white"></h2>
+                    <div id="groupName" class="text-emerald-400 text-[10px] font-bold mt-1 px-2 py-0.5 bg-emerald-500/10 rounded inline-block"></div>
+                </div>
+                <div class="relative inline-block pl-4" dir="ltr">
+                    <span id="massDisplay" class="absolute -top-2 -left-1 font-black text-sky-500 text-sm"></span>
+                    <span id="symbol" class="text-5xl font-black text-white"></span>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 my-4">
+                <div class="bg-white/5 p-3 rounded-xl border border-white/10 text-center"><label class="text-[9px] text-sky-400 block mb-1">العدد الذري (Z)</label><p id="pVal" class="text-lg font-black" dir="ltr"></p></div>
+                <div class="bg-white/5 p-3 rounded-xl border border-white/10 text-center"><label class="text-[9px] text-sky-400 block mb-1">الكتلة (A)</label><p id="massVal" class="text-lg font-black text-yellow-400" dir="ltr"></p></div>
+            </div>
+            
+            <div class="grid grid-cols-3 gap-2 my-4">
+                <div class="bg-white/5 p-2 rounded-xl border border-white/10 text-center"><label class="text-[9px] text-sky-400 block mb-1">الانصهار</label><p id="meltVal" class="text-[10px] font-bold" dir="ltr"></p></div>
+                <div class="bg-white/5 p-2 rounded-xl border border-white/10 text-center"><label class="text-[9px] text-sky-400 block mb-1">الغليان</label><p id="boilVal" class="text-[10px] font-bold" dir="ltr"></p></div>
+                <div class="bg-white/5 p-2 rounded-xl border border-white/10 text-center"><label class="text-[9px] text-sky-400 block mb-1">الكثافة</label><p id="densityVal" class="text-[10px] font-bold" dir="ltr"></p></div>
+            </div>
+            <div class="mb-4 bg-emerald-500/10 border border-emerald-500/20 p-3 rounded-xl">
+                <label class="text-[10px] text-emerald-400 block mb-1 font-bold">التواجد والوفرة</label>
+                <p id="abundanceVal" class="text-[11px] text-slate-200 leading-relaxed"></p>
+            </div>
+            <div class="space-y-4 text-[12px]">
+                <div class="p-4 bg-sky-500/5 rounded-2xl border-r-4 border-sky-500"><p id="physDesc" class="leading-relaxed text-slate-200"></p></div>
+                <div class="p-4 bg-purple-500/5 rounded-2xl border-r-4 border-purple-500"><p id="chemDesc" class="leading-relaxed text-slate-200"></p></div>
+            </div>
+        
+            <div class="mt-6 bg-amber-500/5 border border-amber-500/20 p-4 rounded-2xl"><p id="riddleText" class="text-[12px] italic text-slate-300"></p></div>
+            <a id="wikiLink" href="#" target="_blank" class="mt-6 flex items-center justify-center gap-2 bg-white text-black px-4 py-3 rounded-xl font-black text-xs hover:bg-slate-200 transition">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/6/63/Wikipedia-logo.png" width="18"> ويكيبيديا العربية
+            </a>
+        </div>
+
+        <div class="atomic-controller glass-ui">
+            <button onclick="changeAtomic(-1)" class="w-10 h-10 bg-sky-600 rounded-full font-bold text-xl hover:bg-sky-500 shadow-lg">−</button>
+            <div class="text-center px-4"><span id="atomicDisplay" class="text-2xl font-black">1</span></div>
+            <button onclick="changeAtomic(1)" class="w-10 h-10 bg-sky-600 rounded-full font-bold text-xl hover:bg-sky-500 shadow-lg">+</button>
+        </div>
+
+        <div id="canvas-container" class="absolute inset-0"></div>
+    </div>
+
+
+    <div id="spectra-app" dir="rtl" style="display: none;">
+        <div class="sidebar">
+            <button class="back-btn" onclick="toggleApps('elements')">➔ العودة للمستكشف</button>
+            
+            <h3>محلل الأطياف الذري</h3>
+            
+            <div class="input-group">
+                <label>مسار الابتداء (N):</label>
+                <select id="start-n" onchange="updateSpectra()">
+                    <option value="7">المدار 7 (Q)</option>
+                    <option value="6">المدار 6 (P)</option>
+                    <option value="5">المدار 5 (O)</option>
+                    <option value="4">المدار 4 (N)</option>
+                    <option value="3" selected>المدار 3 (M)</option>
+                    <option value="2">المدار 2 (L)</option>
+                    <option value="1">المدار 1 (K)</option>
+                </select>
+            </div>
+
+            <div class="input-group">
+                <label>مسار الانتهاء (N):</label>
+                <select id="end-n" onchange="updateSpectra()">
+                    <option value="7">المدار 7 (Q)</option>
+                    <option value="6">المدار 6 (P)</option>
+                    <option value="5">المدار 5 (O)</option>
+                    <option value="4">المدار 4 (N)</option>
+                    <option value="3">المدار 3 (M)</option>
+                    <option value="2" selected>المدار 2 (L)</option>
+                    <option value="1">المدار 1 (K)</option>
+                </select>
+            </div>
+
+            <div class="signal-box">
+                <div id="box-out" class="indicator-circle" style="color: var(--danger);">
+                    <div id="arr-out" style="display:none" class="arrow-out"></div>
+                    <small style="position:absolute; bottom:8px; font-size:9px; font-weight:bold;">طرد (إثارة)</small>
+                </div>
+                <div id="box-in" class="indicator-circle" style="color: var(--success);">
+                    <div id="arr-in" style="display:none" class="arrow-in"></div>
+                    <small style="position:absolute; bottom:8px; font-size:9px; font-weight:bold;">جذب (استقرار)</small>
+                </div>
+            </div>
+
+            <div id="result-card" class="result-card">
+                <span style="color: var(--text-muted)">الحالة الفيزيائية:</span> <b id="series-name" style="color: #fff">---</b><br>
+                <span style="color: var(--text-muted)">الطيف الناتج:</span> <span id="color-name" style="color: #fff">---</span><br>
+                <span style="color: var(--text-muted)">الرؤية بالعين:</span> <span id="visibility" style="color: #fff">---</span><br>
+                <div id="color-tag" class="color-label" style="display:none;"></div>
+            </div>
+
+            <div class="student-guide">
+                <h4>🔰 دليل :</h4>
+                <p><b>١. النواة والمدارات:</b> المركز الأحمر هو نواة الذرة، والدوائر (K إلى Q) هي مستويات الطاقة المسموح للإلكترون التواجد فيها.</p>
+                <p><b>٢. الإثارة (طرد):</b> لكي يصعد الإلكترون لمدار أعلى، يجب أن <u>يمتص</u> طاقة من الخارج (لا يصدر ضوءاً).</p>
+                <p><b>٣. الاستقرار (جذب):</b> عندما يعود الإلكترون مقترباً من النواة، فإنه يتخلص من طاقته الزائدة على شكل <u>ضوء (فوتون)</u>، وهذا ما تراه كـ "هالة ملونة" في الرسم البياني.</p>
+            </div>
+
+            <div class="footer-note">
+                ⚠️ <b>تنويه علمي:</b> النماذج والمعلومات المعروضة في هذا المحاكي مبسطة للأغراض التعليمية لتسهيل الفهم المبدئي.<br>
+                📩 لأي استفسارات أو أسئلة علمية، يسعدني تواصلكم عبر البريد الإلكتروني:<br>
+                <a href="mailto:alfouzan.fouzan1992@gmail.com" class="email-link">alfouzan.fouzan1992@gmail.com</a>
+            </div>
+        </div>
+
+        <div class="viewport">
+            <div id="emission-glow"></div>
+
+            <div class="atom-system">
+                <div class="nucleus"></div>
+                <div id="orbits-container"></div>
+                <div id="pendulum" class="pendulum-container">
+                    <div class="electron-cloud"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="compounds-app" dir="rtl" style="display: none;">
+        <button class="back-btn" onclick="toggleApps('elements')" style="color: #333; border-color: #ccc; background: rgba(0,0,0,0.05);">➔ العودة للمستكشف</button>
+        
+        <div class="container">
+            <h1>المختبر الكيميائي الذكي </h1>
+
+            <div class="nav-tabs">
+                <button class="tab-btn active" onclick="showTab('composition')">تركيب المركبات</button>
+                <button class="tab-btn" onclick="showTab('radicals')">الشقوق القاعدية (الكاتيونات)</button>
+                <button class="tab-btn" onclick="showTab('acidic')">الشقوق الحامضية (الأنيونات)</button>
+            </div>
+
+            <div id="composition" class="tab-content active">
+                <div class="selection-grid">
+                    <div class="input-card">
+                        <label>🧪 اختر الأنيون (Anion):</label>
+                        <select id="anion" onchange="calculate()">
+                            <optgroup label="لا فلزات">
+                                <option value="O,2,16.00">أكسجين (O⁻²)</option>
+                                <option value="Cl,1,35.45">كلوريد (Cl⁻¹)</option>
+                                <option value="F,1,19.00">فلوريد (F⁻¹)</option>
+                                <option value="Br,1,79.90">بروميد (Br⁻¹)</option>
+                                <option value="I,1,126.90">يوديد (I⁻¹)</option>
+                                <option value="S,2,32.06">كبريتيد (S⁻²)</option>
+                                <option value="N,3,14.01" selected>نيتريد (N⁻³)</option>
+                            </optgroup>
+                            <optgroup label="مجموعات ذرية">
+                                <option value="OH,1,17.01">هيدروكسيد (OH⁻¹)</option>
+                                <option value="NO3,1,62.01">نيترات (NO₃⁻¹)</option>
+                                <option value="SO4,2,96.06">كبريتات (SO₄⁻²)</option>
+                                <option value="CO3,2,60.01">كربونات (CO₃⁻²)</option>
+                                <option value="PO4,3,94.97">فوسفات (PO₄⁻³)</option>
+                            </optgroup>
+                        </select>
+                    </div>
+     
+                    <div class="input-card">
+                        <label>🧪 اختر الكاتيون (Cation):</label>
+                        <select id="cation" onchange="calculate()">
+                            <optgroup label="أحادية التكافؤ">
+                                <option value="Li,1,6.94" selected>ليثيوم (Li⁺¹)</option>
+                                <option value="Na,1,22.99">صوديوم (Na⁺¹)</option>
+                                <option value="K,1,39.10">بوتاسيوم (K⁺¹)</option>
+                                <option value="Ag,1,107.87">فضة (Ag⁺¹)</option>
+                                <option value="NH4,1,18.04">أمونيوم (NH₄⁺¹)</option>
+                            </optgroup>
+                            <optgroup label="ثنائية التكافؤ">
+                                <option value="Mg,2,24.31">ماغنسيوم (Mg⁺²)</option>
+                                <option value="Ca,2,40.08">كالسيوم (Ca⁺²)</option>
+                                <option value="Zn,2,65.38">خارصين (Zn⁺²)</option>
+                                <option value="Ba,2,137.33">باريوم (Ba⁺²)</option>
+                            </optgroup>
+                            <optgroup label="ثلاثية التكافؤ">
+                                <option value="Al,3,26.98">ألومنيوم (Al⁺³)</option>
+                                <option value="Fe,3,55.85">حديد III (Fe⁺³)</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                </div>
+ 
+                <div class="equation-display">
+                    <div id="fullEquation" class="formula-text"></div>
+                </div>
+                <div class="input-card" style="max-width: 400px; margin: 0 auto;">
+                    <label>⚖️ كتلة المادة (جرام):</label>
+                    <input type="number" id="mass" value="10" oninput="calculate()">
+                </div>
+                <div class="results-section">
+                    <div class="triangle-box">
+                        <h3>عدد المولات</h3>
+                        <div class="tri-shape">
+                            <div class="tri-top">m<span class="unit-text">(g)</span></div><div class="divider-h"></div>
+                            <div class="tri-bottom-left">n<span class="unit-text">(mol)</span></div><div class="divider-v"></div>
+                            <div class="tri-bottom-right">M<span class="unit-text">(g/mol)</span></div>
+                        </div>
+                        <div id="resM" class="calc-info"></div>
+                    </div>
+                    <div class="triangle-box">
+                        <h3>عدد الجزيئات</h3>
+                        <div class="tri-shape">
+                            <div class="tri-top">N<span class="unit-text">(جزيء)</span></div><div class="divider-h"></div>
+                            <div class="tri-bottom-left">n<span class="unit-text">(mol)</span></div><div class="divider-v"></div>
+                            <div class="tri-bottom-right">N<sub>A</sub><span class="unit-text">(mol⁻¹)</span></div>
+                        </div>
+                        <div id="resN" class="calc-info"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="radicals" class="tab-content">
+                <div class="selection-grid">
+                    <div class="input-card">
+                        <label>🔍 الشق القاعدي:</label>
+                        <select id="radicalSelect" onchange="updateRadicalTest()">
+                            <optgroup label="المجموعة الأولى">
+                                <option value="Ag1">الفضة (Ag⁺)</option>
+                                <option value="Pb2">الرصاص (Pb⁺²)</option>
+                                <option value="Hg2_1">الزئبقوز (Hg₂⁺²)</option>
+                            </optgroup>
+                            <optgroup label="المجموعة الثانية">
+                                <option value="Cu2">النحاس (Cu⁺²)</option>
+                                <option value="Cd2">الكادميوم (Cd⁺²)</option>
+                                <option value="Hg2_2">الزئبقيك (Hg⁺²)</option>
+                            </optgroup>
+                            <optgroup label="المجموعة الثالثة">
+                                <option value="Fe3">الحديد (Fe⁺³)</option>
+                                <option value="Al3">الألومنيوم (Al⁺³)</option>
+                                <option value="Cr3">الكروم (Cr⁺³)</option>
+                            </optgroup>
+                            <optgroup label="المجموعة الرابعة">
+                                <option value="Zn2">الخارصين (Zn⁺²)</option>
+                                <option value="Ni2">النيكل (Ni⁺²)</option>
+                                <option value="Mn2">المنجنيز (Mn⁺²)</option>
+                            </optgroup>
+                            <optgroup label="المجموعة الخامسة">
+                                <option value="Ba2">الباريوم (Ba⁺²)</option>
+                                <option value="Ca2">الكالسيوم (Ca⁺²)</option>
+                                <option value="Sr2">السترنشيوم (Sr⁺²)</option>
+                            </optgroup>
+                            <optgroup label="المجموعة السادسة">
+                                <option value="Mg2">الماغنسيوم (Mg⁺²)</option>
+                                <option value="Na1">الصوديوم (Na⁺)</option>
+                                <option value="K1">البوتاسيوم (K⁺)</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                
+                    <div class="input-card">
+                        <label>🧪 نوع التجربة:</label>
+                        <select id="testType" onchange="updateRadicalTest()">
+                            <option value="basic">التجربة الأساسية</option>
+                            <option value="confirm">التجربة التأكيدية</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="lab-bench">
+                    <div class="info-panel">
+                        <div id="groupTag" class="tag">-</div>
+                        <h2 id="radicalName">-</h2>
+                        <p><strong>الكاشف:</strong> <span id="reagentName">-</span></p>
+                        <p><strong>المشاهدة:</strong> <span id="observationText">-</span></p>
+                    </div>
+                    <div style="text-align: center;">
+                        <div class="test-tube-container">
+                            <div id="liquidFill" class="liquid"></div>
+                            <div id="precipitateFill" class="precipitate"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="acidic" class="tab-content">
+                <div class="selection-grid">
+                    <div class="input-card">
+                        <label>🔍 الشق الحامضي:</label>
+                        <select id="acidicSelect" onchange="updateAcidicTest()">
+                            <optgroup label="مجموعة HCl المخفف">
+                                <option value="CO3">كربونات (CO₃⁻²)</option>
+                                <option value="HCO3">بيكربونات (HCO₃⁻)</option>
+                                <option value="S">كبريتيد (S⁻²)</option>
+                            </optgroup>
+                            <optgroup label="مجموعة H₂SO₄ المركز">
+                                <option value="Cl">كلوريد (Cl⁻)</option>
+                                <option value="Br">بروميد (Br⁻)</option>
+                                <option value="I">يوديد (I⁻)</option>
+                            </optgroup>
+                            <optgroup label="مجموعة BaCl₂">
+                                <option value="PO4">فوسفات (PO₄⁻³)</option>
+                                <option value="SO4">كبريتات (SO₄⁻²)</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div class="input-card">
+                        <label>🧪 نوع التجربة:</label>
+                        <select id="acidicTestType" onchange="updateAcidicTest()">
+                            <option value="basic">التجربة الأساسية</option>
+                            <option value="confirm">التجربة التأكيدية</option>
+                        </select>
+                    </div>
+                </div>
+            
+                <div class="lab-bench">
+                    <div class="info-panel">
+                        <div id="acidicGroupTag" class="tag">-</div>
+                        <h2 id="acidicName">-</h2>
+                        <p><strong>الكاشف:</strong> <span id="acidicReagentName">-</span></p>
+                        <p><strong>المشاهدة:</strong> <span id="acidicObservationText">-</span></p>
+                    </div>
+                    <div style="text-align: center;">
+                        <div class="test-tube-container">
+                            <div id="bubbles" class="bubbles"></div>
+                            <div id="acidicLiquidFill" class="liquid"></div>
+                            <div id="acidicPrecipitateFill" class="precipitate"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- دالة التحكم بالانتقال بين التطبيقات الثلاثة ---
+        function toggleApps(appName) {
+            const elementsApp = document.getElementById('elements-app');
+            const spectraApp = document.getElementById('spectra-app');
+            const compoundsApp = document.getElementById('compounds-app');
+
+            elementsApp.style.display = 'none';
+            spectraApp.style.display = 'none';
+            compoundsApp.style.display = 'none';
+            if(appName === 'spectra') {
+                spectraApp.style.display = 'flex';
+                updateSpectra(); // تحديث فوري للأطياف
+            } else if (appName === 'compounds') {
+                compoundsApp.style.display = 'block';
+                // تحديث مباشر لنتائج المركبات
+                calculate();
+                updateRadicalTest(); updateAcidicTest();
+            } else {
+                elementsApp.style.display = 'block';
+                // تحديث أبعاد الكانفاس الخاص بالـ Three.js لكي لا يتشوه
+                if(camera && renderer) {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                }
+            }
+        }
+
+        /* ----------------------------------------------------
+           أكواد تطبيق: مستكشف العناصر الكيميائية
+           ---------------------------------------------------- */
+        const elements = [
+            { z: 1, n: 0, s: "H", nAr: "هيدروجين", group: "لا فلزات", shells: [1], spdf: "1s<sup>1</sup>", activity: 90, ionType: "non-metal", ionDesc: "لا فلز: يميل لكسب إلكترون.", phys: "أخف غاز، يشكل معظم كتلة النجوم والماء.", chem: "شديد الاشتعال، نشط جداً.", riddle: "أنا صاحب الرقم واحد، أضيء النجوم وبدوني لا يوجد ماء.", img: "https://images-of-elements.com/hydrogen-2.jpg", abundance: "الأكثر وفرة في الكون (75%)، النجوم، والماء على الأرض.", melt: "-259.1°C", boil: "-252.9°C", density: "0.000089 g/cm³" },
+            { z: 2, n: 2, s: "He", nAr: "هيليوم", group: "غازات نبيلة", shells: [2], spdf: "1s<sup>2</sup>", activity: 5, ionType: "noble", ionDesc: "غاز نبيل: غلاف مكتمل.", phys: "غاز خامل، يستخدم في التبريد.", chem: "مستقر كيميائياً، لا يتفاعل.", riddle: "أنا الغاز الملكي، لا أتفاعل مع أحد وأطير بك عالياً.", img: "https://images-of-elements.com/helium-2.jpg", abundance: "ثاني أكثر العناصر وفرة في الكون، الشمس، الغاز الطبيعي.", melt: "-272.2°C", boil: "-268.9°C", density: "0.000178 g/cm³" },
+            { z: 3, n: 4, s: "Li", nAr: "ليثيوم", group: "فلزات قلوية", shells: [2, 1], spdf: "[He] 2s<sup>1</sup>", activity: 85, ionType: "metal", ionDesc: "فلز: يميل لفقد إلكترون (+1).", phys: "معدن ناعم جداً، يطفو فوق الزيت.", chem: "نشط للغاية، يتفاعل بعنف مع الماء.", riddle: "أنا وقود بطاريتك، معدن فضي يحب التفاعل بشدة.", img: "https://images-of-elements.com/lithium.jpg", abundance: "صخور القشرة الأرضية، مياه البحر، الينابيع المعدنية.", melt: "180.5°C", boil: "1342°C", density: "0.534 g/cm³" },
+            { z: 4, n: 5, s: "Be", nAr: "بيريليوم", group: "فلزات ترابية", shells: [2, 2], spdf: "[He] 2s<sup>2</sup>", activity: 60, ionType: "metal", ionDesc: "فلز: يميل لفقد إلكترونين (+2).", phys: "فلز صلب ورمادي، خفيف الوزن.", chem: "يستخدم في تقنيات الفضاء.", riddle: "أنا قوي وخفيف، أسكن في مرايا التلسكوبات.", img: "https://images-of-elements.com/beryllium.jpg", abundance: "القشرة الأرضية (في معادن مثل البيريل والزمرد).", melt: "1287°C", boil: "2469°C", density: "1.85 g/cm³" },
+            { z: 5, n: 6, s: "B", nAr: "بورون", group: "أشباه فلزات", shells: [2, 3], spdf: "[He] 2s<sup>2</sup> 2p<sup>1</sup>", activity: 40, ionType: "metalloid", ionDesc: "شبه فلز: يميل للمشاركة بالإلكترونات.", phys: "صلب أسود، يتحمل الحرارة.", chem: "ضروري لنمو النباتات والزجاج.", riddle: "لست معدناً تماماً، أجعل زجاجك لا ينكسر تحت النار.", img: "https://images-of-elements.com/boron.jpg", abundance: "القشرة الأرضية (في معادن البورات مثل البورق)، المحيطات.", melt: "2076°C", boil: "3927°C", density: "2.34 g/cm³" },
+            { z: 6, n: 6, s: "C", nAr: "كربون", group: "لا فلزات", shells: [2, 4], spdf: "[He] 2s<sup>2</sup> 2p<sup>2</sup>", activity: 50, ionType: "non-metal", ionDesc: "لا فلز: يشارك بـ 4 إلكترونات.", phys: "يوجد كماس صلب أو جرافيت ناعم.", chem: "أساس الكيمياء العضوية وكل أشكال الحياة.", riddle: "أنا ملك الحياة، تجدني في الماس وفي قلم الرصاص.", img: "https://images-of-elements.com/carbon.jpg", abundance: "أساس الكائنات الحية، الفحم، البترول، الغلاف الجوي.", melt: "3550°C", boil: "4827°C", density: "2.26 g/cm³" },
+            { z: 7, n: 7, s: "N", nAr: "نيتروجين", group: "لا فلزات", shells: [2, 5], spdf: "[He] 2s<sup>2</sup> 2p<sup>3</sup>", activity: 30, ionType: "non-metal", ionDesc: "لا فلز: يميل لاكتساب 3 إلكترونات.", phys: "غاز عديم اللون يشكل 78% من الجو.", chem: "خامل نسبياً كغاز، لكن مركباته نشطة.", riddle: "أحيط بك من كل مكان ولكنك لا تراني، أغذي النباتات.", img: "https://images-of-elements.com/nitrogen.jpg", abundance: "الغلاف الجوي (78%)، التربة، والأحماض الأمينية في الكائنات الحية.", melt: "-210°C", boil: "-195.8°C", density: "0.00125 g/cm³" },
+            { z: 8, n: 8, s: "O", nAr: "أكسجين", group: "لا فلزات", shells: [2, 6], spdf: "[He] 2s<sup>2</sup> 2p<sup>4</sup>", activity: 95, ionType: "non-metal", ionDesc: "لا فلز: يكتسب إلكترونين (-2).", phys: "غاز ضروري للحياة والتنفس.", chem: "يساعد على الاشتعال ويتفاعل مع الجميع.", riddle: "بدوني لا نار تشتعل ولا كائن يتنفس.", img: "https://images-of-elements.com/oxygen.jpg", abundance: "الغلاف الجوي (21%)، الماء (كمركب)، والأكثر وفرة في القشرة الأرضية.", melt: "-218.8°C", boil: "-183°C", density: "0.00143 g/cm³" },
+            { z: 9, n: 10, s: "F", nAr: "فلور", group: "هالوجينات", shells: [2, 7], spdf: "[He] 2s<sup>2</sup> 2p<sup>5</sup>", activity: 100, ionType: "non-metal", ionDesc: "لا فلز: الأنشط كيميائياً، يكتسب -1.", phys: "غاز أصفر شاحب سام جداً.", chem: "أكثر العناصر سالبية كهربائية.", riddle: "أنا الأكثر شراسة، أخطف الإلكترونات من الجميع.", img: "https://images-of-elements.com/fluorine.jpg", abundance: "القشرة الأرضية (في معادن الفلوريت والفلوراباتيت).", melt: "-219.6°C", boil: "-188.1°C", density: "0.0017 g/cm³" },
+            { z: 10, n: 10, s: "Ne", nAr: "نيون", group: "غازات نبيلة", shells: [2, 8], spdf: "[He] 2s<sup>2</sup> 2p<sup>6</sup>", activity: 0, ionType: "noble", ionDesc: "غاز نبيل: مستقر تماماً.", phys: "غاز يضيء باللون الأحمر البرتقالي.", chem: "لا يتفاعل تحت الظروف الطبيعية.", riddle: "أزين ليل المدن بأضوائي، وأنا هادئ لا أتفاعل.", img: "https://images-of-elements.com/neon.jpg", abundance: "الغلاف الجوي (بنسب ضئيلة جداً)، الكون.", melt: "-248.6°C", boil: "-246.1°C", density: "0.0009 g/cm³" },
+            { z: 11, n: 12, s: "Na", nAr: "صوديوم", group: "فلزات قلوية", shells: [2, 8, 1], spdf: "[Ne] 3s<sup>1</sup>", activity: 90, ionType: "metal", ionDesc: "فلز: يفقد إلكتروناً واحداً (+1).", phys: "معدن طري يقطع بالسكين.", chem: "ينفجر عند ملامسة الماء.", riddle: "أكره الماء بشدة، وتجدني في ملح الطعام.", img: "https://images-of-elements.com/sodium.jpg", abundance: "مياه المحيطات (كمركب كلوريد الصوديوم)، القشرة الأرضية.", melt: "97.8°C", boil: "883°C", density: "0.968 g/cm³" },
+            { z: 12, n: 12, s: "Mg", nAr: "ماغنيسيوم", group: "فلزات ترابية", shells: [2, 8, 2], spdf: "[Ne] 3s<sup>2</sup>", activity: 75, ionType: "metal", ionDesc: "فلز: يفقد إلكترونين (+2).", phys: "فلز خفيف، يحترق بضوء ساطع.", chem: "مهم جداً لعملية البناء الضوئي.", riddle: "أنا قلب النبات الأخضر، وأضيء كالشمس عند احتراقي.", img: "https://images-of-elements.com/magnesium.jpg", abundance: "مياه البحر، القشرة الأرضية (المغنيسيت)، والكلوروفيل في النباتات.", melt: "650°C", boil: "1090°C", density: "1.74 g/cm³" },
+            { z: 13, n: 14, s: "Al", nAr: "ألومنيوم", group: "فلزات", shells: [2, 8, 3], spdf: "[Ne] 3s<sup>2</sup> 3p<sup>1</sup>", activity: 65, ionType: "metal", ionDesc: "فلز: يفقد 3 إلكترونات (+3).", phys: "فلز خفيف الوزن ولا يصدأ.", chem: "يستخدم بكثرة في الصناعات الهوائية.", riddle: "أحمل طعامك في المطبخ وأطير بك في السماء.", img: "https://images-of-elements.com/aluminium.jpg", abundance: "أكثر الفلزات وفرة في القشرة الأرضية (خامات البوكسيت).", melt: "660.3°C", boil: "2470°C", density: "2.70 g/cm³" },
+            { z: 14, n: 14, s: "Si", nAr: "سيليكون", group: "أشباه فلزات", shells: [2, 8, 4], spdf: "[Ne] 3s<sup>2</sup> 3p<sup>2</sup>", activity: 45, ionType: "metalloid", ionDesc: "شبه فلز: موصل للكهرباء جزئياً.", phys: "صلب رمادي لامع وهش.", chem: "أساس صناعة الإلكترونيات.", riddle: "أنا عقل هاتفك والحاسوب، وأكثر من رمال الشواطئ.", img: "https://images-of-elements.com/silicon.jpg", abundance: "ثاني أكثر العناصر وفرة في القشرة الأرضية (الرمل والكوارتز).", melt: "1414°C", boil: "3265°C", density: "2.33 g/cm³" },
+            { z: 15, n: 16, s: "P", nAr: "فوسفور", group: "لا فلزات", shells: [2, 8, 5], spdf: "[Ne] 3s<sup>2</sup> 3p<sup>3</sup>", activity: 80, ionType: "non-metal", ionDesc: "لا فلز: يميل لكسب 3 إلكترونات.", phys: "يتواجد بألوان (أبيض، أحمر، أسود).", chem: "ضروري للطاقة في خلايا الجسم.", riddle: "أنا عود الثقاب الذي يشتعل، والضوء في العظام.", img: "https://images-of-elements.com/phosphorus.jpg", abundance: "عظام وأسنان الكائنات الحية، صخور الفوسفات في القشرة الأرضية.", melt: "44.2°C", boil: "280.5°C", density: "1.82 g/cm³" },
+            { z: 16, n: 16, s: "S", nAr: "كبريت", group: "لا فلزات", shells: [2, 8, 6], spdf: "[Ne] 3s<sup>2</sup> 3p<sup>4</sup>", activity: 70, ionType: "non-metal", ionDesc: "لا فلز: يكتسب إلكترونين (-2).", phys: "مسحوق أصفر هش.", chem: "يستخدم في صناعة حمض الكبريتيك.", riddle: "لوني أصفر، ورائحتي تفوح من البراكين.", img: "https://images-of-elements.com/sulfur.jpg", abundance: "المناطق البركانية، الينابيع الحارة، وفي البروتينات الحيوية.", melt: "115.2°C", boil: "444.6°C", density: "2.07 g/cm³" },
+            { z: 17, n: 18, s: "Cl", nAr: "كلور", group: "هالوجينات", shells: [2, 8, 7], spdf: "[Ne] 3s<sup>2</sup> 3p<sup>5</sup>", activity: 95, ionType: "non-metal", ionDesc: "لا فلز: يكتسب إلكتروناً واحداً.", phys: "غاز أصفر مخضر سام.", chem: "مطهر قوي للمياه.", riddle: "أنا منظف المسابح، وشريك الصوديوم في ملحك.", img: "https://images-of-elements.com/chlorine.jpg", abundance: "مياه المحيطات (كملح كلوريد الصوديوم)، البحيرات المالحة.", melt: "-101.5°C", boil: "-34.0°C", density: "0.0032 g/cm³" },
+            { z: 18, n: 22, s: "Ar", nAr: "أرجون", group: "غازات نبيلة", shells: [2, 8, 8], spdf: "[Ne] 3s<sup>2</sup> 3p<sup>6</sup>", activity: 0, ionType: "noble", ionDesc: "غاز نبيل: خامل تماماً.", phys: "غاز عديم اللون والرائحة.", chem: "يستخدم في حماية اللحام والمصابيح.", riddle: "أنا الحارس الصامت داخل المصابيح الكهربائية.", img: "https://images-of-elements.com/argon.jpg", abundance: "الغلاف الجوي (يشكل حوالي 0.93٪ منه).", melt: "-189.3°C", boil: "-185.8°C", density: "0.00178 g/cm³" },
+            { z: 19, n: 20, s: "K", nAr: "بوتاسيوم", group: "فلزات قلوية", shells: [2, 8, 8, 1], spdf: "[Ar] 4s<sup>1</sup>", activity: 92, ionType: "metal", ionDesc: "فلز نشط جداً (+1).", phys: "فلز فضي ناعم جداً.", chem: "ضروري لعمل الأعصاب والقلب.", riddle: "تجده بكثرة في الموز، وأنا عدو الماء اللدود.", img: "https://images-of-elements.com/potassium.jpg", abundance: "القشرة الأرضية (في معادن مثل السيلفيت)، الكائنات الحية والنباتات.", melt: "63.5°C", boil: "759°C", density: "0.862 g/cm³" },
+            { z: 20, n: 20, s: "Ca", nAr: "كالسيوم", group: "فلزات ترابية", shells: [2, 8, 8, 2], spdf: "[Ar] 4s<sup>2</sup>", activity: 78, ionType: "metal", ionDesc: "فلز: يفقد إلكترونين (+2).", phys: "معدن رمادي صلب.", chem: "المكون الأساسي للعظام والأسنان.", riddle: "بدوني تضعف عظامك، وتجدني في الحليب ومشتقاته.", img: "https://images-of-elements.com/calcium.jpg", abundance: "القشرة الأرضية (الحجر الجيري، الجبس)، عظام وأسنان الكائنات.", melt: "842°C", boil: "1484°C", density: "1.54 g/cm³" },
+            { z: 21, n: 24, s: "Sc", nAr: "سكانديوم", group: "فلزات انتقالية", shells: [2, 8, 9, 2], spdf: "[Ar] 3d<sup>1</sup> 4s<sup>2</sup>", activity: 55, ionType: "metal", ionDesc: "فلز انتقالي (+3).", phys: "فلز خفيف ولامع.", chem: "يستخدم في صناعة الطائرات المقاتلة.", riddle: "أنا أول المعادن الانتقالية، وأقوي سبائك الألمنيوم.", img: "https://images-of-elements.com/scandium.jpg", abundance: "موجود بكميات ضئيلة موزعة في العديد من معادن القشرة الأرضية.", melt: "1541°C", boil: "2836°C", density: "2.98 g/cm³" },
+            { z: 22, n: 26, s: "Ti", nAr: "تيتانيوم", group: "فلزات انتقالية", shells: [2, 8, 10, 2], spdf: "[Ar] 3d<sup>2</sup> 4s<sup>2</sup>", activity: 50, ionType: "metal", ionDesc: "فلز صلب (+4).", phys: "قوي كالصلب ولكنه أخف بكثير.", chem: "مقاوم جداً للتآكل، حتى في ماء البحر.", riddle: "يستخدموني في زراعة الأسنان والمفاصل لأنني صديق الجسم.", img: "https://images-of-elements.com/titanium.jpg", abundance: "القشرة الأرضية (في معادن الروتيل والإلمينيت)، النيازك.", melt: "1668°C", boil: "3287°C", density: "4.50 g/cm³" },
+            { z: 23, n: 28, s: "V", nAr: "فاناديوم", group: "فلزات انتقالية", shells: [2, 8, 11, 2], spdf: "[Ar] 3d<sup>3</sup> 4s<sup>2</sup>", activity: 45, ionType: "metal", ionDesc: "فلز انتقالي متعدد الأكسدة.", phys: "معدن صلب ذو لون رمادي فضي.", chem: "يستخدم لتقوية الفولاذ في الأدوات.", riddle: "أنا سر قوة مفكات البراغي والتروس القوية.", img: "https://images-of-elements.com/vanadium.jpg", abundance: "القشرة الأرضية (في خامات مثل الفانادينيت)، ويوجد في بعض الكائنات البحرية.", melt: "1910°C", boil: "3407°C", density: "6.00 g/cm³" },
+            { z: 24, n: 28, s: "Cr", nAr: "كروم", group: "فلزات انتقالية", shells: [2, 8, 13, 1], spdf: "[Ar] 3d<sup>5</sup> 4s<sup>1</sup>", activity: 60, ionType: "metal", ionDesc: "فلز انتقالي (+3, +6).", phys: "معدن لامع جداً ومقاوم للصدأ.", chem: "يعطي الفولاذ خاصية 'المقاوم للصدأ'.", riddle: "أنا من أجعل سيارتك تلمع وأحمي الحديد من الصدأ.", img: "https://images-of-elements.com/chromium.jpg", abundance: "القشرة الأرضية (بشكل رئيسي في خام الكروميت).", melt: "1907°C", boil: "2671°C", density: "7.19 g/cm³" },
+            { z: 25, n: 30, s: "Mn", nAr: "منغنيز", group: "فلزات انتقالية", shells: [2, 8, 13, 2], spdf: "[Ar] 3d<sup>5</sup> 4s<sup>2</sup>", activity: 55, ionType: "metal", ionDesc: "فلز انتقالي.", phys: "يشبه الحديد ولكنه أكثر هشاشة.", chem: "ضروري لإنتاج الفولاذ والبطاريات.", riddle: "أنا ضروري لصناعة الفولاذ، وتجدني في بطاريات الريموت.", img: "https://images-of-elements.com/manganese.jpg", abundance: "القشرة الأرضية (في معادن مثل البيرولوزيت)، قاع المحيطات.", melt: "1246°C", boil: "2061°C", density: "7.21 g/cm³" },
+            { z: 26, n: 30, s: "Fe", nAr: "حديد", group: "فلزات انتقالية", shells: [2, 8, 14, 2], spdf: "[Ar] 3d<sup>6</sup> 4s<sup>2</sup>", activity: 65, ionType: "metal", ionDesc: "فلز: يفقد 2 أو 3 إلكترونات.", phys: "أكثر المعادن استخداماً، صلب ومغناطيسي.", chem: "يتأكسد بسهولة (يصدأ) في الهواء الرطب.", riddle: "أنا عماد الحضارة، وبدوني يفتقر دمك للأكسجين.", img: "https://images-of-elements.com/iron.jpg", abundance: "اللب الداخلي والخارجي للأرض، القشرة الأرضية، والهيموجلوبين في الدم.", melt: "1538°C", boil: "2862°C", density: "7.87 g/cm³" },
+            { z: 27, n: 32, s: "Co", nAr: "كوبالت", group: "فلزات انتقالية", shells: [2, 8, 15, 2], spdf: "[Ar] 3d<sup>7</sup> 4s<sup>2</sup>", activity: 50, ionType: "metal", ionDesc: "فلز انتقالي.", phys: "معدن صلب ذو لون أزرق فضي.", chem: "يستخدم في صناعة المغناطيسات القوية.", riddle: "لوني الأزرق الجميل زين الزجاج منذ العصور القديمة.", img: "https://images-of-elements.com/cobalt.jpg", abundance: "القشرة الأرضية (خامات الكوبالتيت)، وفيتامين B12 في جسم الإنسان.", melt: "1495°C", boil: "2927°C", density: "8.90 g/cm³" },
+            { z: 28, n: 31, s: "Ni", nAr: "نيكل", group: "فلزات انتقالية", shells: [2, 8, 16, 2], spdf: "[Ar] 3d<sup>8</sup> 4s<sup>2</sup>", activity: 48, ionType: "metal", ionDesc: "فلز انتقالي.", phys: "معدن أبيض فضي مقاوم للتآكل.", chem: "يستخدم في طلاء المعادن والعملات.", riddle: "تجدني في بطاريات الهواتف وفي العملات المعدنية.", img: "https://images-of-elements.com/nickel.jpg", abundance: "لب الأرض (مع الحديد)، القشرة الأرضية، النيازك.", melt: "1455°C", boil: "2913°C", density: "8.90 g/cm³" },
+            { z: 29, n: 35, s: "Cu", nAr: "نحاس", group: "فلزات انتقالية", shells: [2, 8, 18, 1], spdf: "[Ar] 3d<sup>10</sup> 4s<sup>1</sup>", activity: 52, ionType: "metal", ionDesc: "فلز: موصل ممتاز (+1, +2).", phys: "معدن أحمر برتقالي فريد.", chem: "أفضل موصل للكهرباء بعد الفضة.", riddle: "أنا ملك الأسلاك الكهربائية، ومني يصنع البرونز.", img: "https://images-of-elements.com/copper.jpg", abundance: "القشرة الأرضية (خامات الكالكوبيريت)، ويوجد حراً في الطبيعة.", melt: "1084.6°C", boil: "2562°C", density: "8.96 g/cm³" },
+            { z: 30, n: 35, s: "Zn", nAr: "خارصين", group: "فلزات انتقالية", shells: [2, 8, 18, 2], spdf: "[Ar] 3d<sup>10</sup> 4s<sup>2</sup>", activity: 62, ionType: "metal", ionDesc: "فلز: يميل لفقد إلكترونين (+2).", phys: "معدن أزرق رمادي.", chem: "يستخدم لغلونة الحديد وحمايته.", riddle: "أنا حارس الحديد من الصدأ، وضروري لمناعة جسمك.", img: "https://images-of-elements.com/zinc.jpg", abundance: "القشرة الأرضية (خام السفاليريت)، والالعديد من الأطعمة والأنزيمات.", melt: "419.5°C", boil: "907°C", density: "7.14 g/cm³" },
+            { z: 31, n: 39, s: "Ga", nAr: "غاليوم", group: "فلزات", shells: [2, 8, 18, 3], spdf: "[Ar] 3d<sup>10</sup> 4s<sup>2</sup> 4p<sup>1</sup>", activity: 40, ionType: "metal", ionDesc: "فلز ضعيف (+3).", phys: "ينصهر في راحة اليد (درجة انصهاره 29).", chem: "يستخدم في صناعة الليزر والدوائر.", riddle: "أنا المعدن الساحر الذي يذوب في يدك كأنه قطعة شوكولاتة.", img: "https://images-of-elements.com/gallium.jpg", abundance: "القشرة الأرضية (يستخرج كمنتج ثانوي من البوكسيت وخامات الزنك).", melt: "29.8°C", boil: "2204°C", density: "5.91 g/cm³" },
+            { z: 32, n: 41, s: "Ge", nAr: "جرمانيوم", group: "أشباه فلزات", shells: [2, 8, 18, 4], spdf: "[Ar] 3d<sup>10</sup> 4s<sup>2</sup> 4p<sup>2</sup>", activity: 35, ionType: "metalloid", ionDesc: "شبه فلز.", phys: "صلب رمادي ولامع.", chem: "يستخدم في الألياف البصرية والمجاهر.", riddle: "أنا رفيق السيليكون في ثورة الإلكترونيات والترانزستور.", img: "https://images-of-elements.com/germanium.jpg", abundance: "القشرة الأرضية (يوجد كشوائب في خامات الزنك والفحم).", melt: "938.3°C", boil: "2833°C", density: "5.32 g/cm³" },
+            { z: 33, n: 42, s: "As", nAr: "زرنيخ", group: "أشباه فلزات", shells: [2, 8, 18, 5], spdf: "[Ar] 3d<sup>10</sup> 4s<sup>2</sup> 4p<sup>3</sup>", activity: 45, ionType: "metalloid", ionDesc: "شبه فلز سام.", phys: "يوجد في عدة أشكال (الرمادي هو الأكثر استقراراً).", chem: "اشتهر تاريخياً بكونه سماً قاتلاً.", riddle: "اسمي يرتبط بالسموم والقصص البوليسية القديمة.", img: "https://images-of-elements.com/arsenic.jpg", abundance: "القشرة الأرضية (في معادن مثل الأرسينوبيريت).", melt: "817°C (تحت ضغط)", boil: "614°C (يتسامى)", density: "5.72 g/cm³" },
+            { z: 34, n: 45, s: "Se", nAr: "سيلينيوم", group: "لا فلزات", shells: [2, 8, 18, 6], spdf: "[Ar] 3d<sup>10</sup> 4s<sup>2</sup> 4p<sup>4</sup>", activity: 55, ionType: "non-metal", ionDesc: "لا فلز.", phys: "تتغير موصليته بتغير الضوء.", chem: "يستخدم في الخلايا الشمسية وآلات التصوير.", riddle: "أنا أحب الضوء، فكلما زاد الضوء زادت قدرتي على التوصيل.", img: "https://images-of-elements.com/selenium.jpg", abundance: "القشرة الأرضية (نادراً ما يوجد حراً، عادة مع خامات النحاس).", melt: "221°C", boil: "685°C", density: "4.81 g/cm³" },
+            { z: 35, n: 45, s: "Br", nAr: "بروم", group: "هالوجينات", shells: [2, 8, 18, 7], spdf: "[Ar] 3d<sup>10</sup> 4s<sup>2</sup> 4p<sup>5</sup>", activity: 90, ionType: "non-metal", ionDesc: "لا فلز سائل (-1).", phys: "السائل الوحيد غير المعدني في حرارة الغرفة.", chem: "أبخرته حمراء خانقة ونشط جداً.", riddle: "أنا السائل الأحمر الوحيد الذي يتبخر في الهواء.", img: "https://images-of-elements.com/bromine.jpg", abundance: "مياه المحيطات والبحيرات المالحة (البحر الميت).", melt: "-7.2°C", boil: "58.8°C", density: "3.10 g/cm³" },
+            { z: 36, n: 48, s: "Kr", nAr: "كريبتون", group: "غازات نبيلة", shells: [2, 8, 18, 8], spdf: "[Ar] 3d<sup>10</sup> 4s<sup>2</sup> 4p<sup>6</sup>", activity: 0, ionType: "noble", ionDesc: "غاز نبيل.", phys: "غاز عديم اللون والرائحة.", chem: "يستخدم في إضاءة المطارات والليزر.", riddle: "اسمي يشبه كوكب سوبرمان، وأنا غاز نادر ومستقر.", img: "https://images-of-elements.com/krypton.jpg", abundance: "الغلاف الجوي (بكميات ضئيلة جداً 1 جزء في المليون).", melt: "-157.4°C", boil: "-153.2°C", density: "0.0037 g/cm³" },
+            { z: 37, n: 48, s: "Rb", nAr: "روبيديوم", group: "فلزات قلوية", shells: [2, 8, 18, 8, 1], spdf: "[Kr] 5s<sup>1</sup>", activity: 95, ionType: "metal", ionDesc: "فلز قلوي نشط جداً.", phys: "فلز ناعم فضي يشتعل تلقائياً.", chem: "يتفاعل بعنف شديد مع الماء.", riddle: "أنا سريع الاشتعال، واسمي يعني الأحمر الداكن.", img: "https://images-of-elements.com/rubidium.jpg", abundance: "القشرة الأرضية (في معادن مثل الليبيدوليت).", melt: "39.3°C", boil: "688°C", density: "1.53 g/cm³" },
+            { z: 38, n: 50, s: "Sr", nAr: "سترونشيوم", group: "فلزات ترابية", shells: [2, 8, 18, 8, 2], spdf: "[Kr] 5s<sup>2</sup>", activity: 75, ionType: "metal", ionDesc: "فلز ترابي (+2).", phys: "معدن فضي مائل للصفرة.", chem: "يعطي لهباً أحمر قرمزي عند احتراقه.", riddle: "أنا من يعطي الألعاب النارية لونها الأحمر الساحر.", img: "https://images-of-elements.com/strontium.jpg", abundance: "القشرة الأرضية (في معادن السليستيت والسترونتيانيت).", melt: "777°C", boil: "1382°C", density: "2.63 g/cm³" },
+            { z: 39, n: 50, s: "Y", nAr: "يتريوم", group: "فلزات انتقالية", shells: [2, 8, 18, 9, 2], spdf: "[Kr] 4d<sup>1</sup> 5s<sup>2</sup>", activity: 45, ionType: "metal", ionDesc: "فلز انتقالي.", phys: "معدن فضي لامع.", chem: "يستخدم في صناعة شاشات التلفاز القديمة.", riddle: "أنا سر اللون الأحمر في شاشات التلفاز الملونة.", img: "https://images-of-elements.com/yttrium.jpg", abundance: "القشرة الأرضية (غالباً مع عناصر الأرض النادرة الأخرى).", melt: "1522°C", boil: "3338°C", density: "4.47 g/cm³" },
+            { z: 40, n: 51, s: "Zr", nAr: "زركونيوم", group: "فلزات انتقالية", shells: [2, 8, 18, 10, 2], spdf: "[Kr] 4d<sup>2</sup> 5s<sup>2</sup>", activity: 40, ionType: "metal", ionDesc: "فلز انتقالي.", phys: "معدن قوي جداً ومقاوم للحرارة.", chem: "يستخدم في تبطين المفاعلات النووية.", riddle: "أتحمل حرارة المفاعلات النووية، وأشبه الماس في بريقي.", img: "https://images-of-elements.com/zirconium.jpg", abundance: "القشرة الأرضية (بشكل رئيسي في معدن الزركون).", melt: "1855°C", boil: "4409°C", density: "6.52 g/cm³" },
+            { z: 41, n: 52, s: "Nb", nAr: "نيوبيوم", group: "فلزات انتقالية", shells: [2, 8, 18, 12, 1], spdf: "[Kr] 4d<sup>4</sup> 5s<sup>1</sup>", activity: 35, ionType: "metal", ionDesc: "فلز انتقالي.", phys: "معدن ناعم ورمادي.", chem: "يستخدم في المغانط فائقة التوصيل.", riddle: "أنا بطل في عالم التوصيل الفائق والسرعات المذهلة.", img: "https://images-of-elements.com/niobium.jpg", abundance: "القشرة الأرضية (في معدن الكولومبيت).", melt: "2477°C", boil: "4744°C", density: "8.57 g/cm³" },
+            { z: 42, n: 54, s: "Mo", nAr: "موليبدنوم", group: "فلزات انتقالية", shells: [2, 8, 18, 13, 1], spdf: "[Kr] 4d<sup>5</sup> 5s<sup>1</sup>", activity: 38, ionType: "metal", ionDesc: "فلز انتقالي.", phys: "معدن فضي صلب جداً.", chem: "يستخدم لتقوية محركات الطائرات.", riddle: "أتحمل أقسى درجات الحرارة داخل محركات النفاثات.", img: "https://images-of-elements.com/molybdenum.jpg", abundance: "القشرة الأرضية (في معدن الموليبدينيت).", melt: "2623°C", boil: "4639°C", density: "10.2 g/cm³" },
+            { z: 43, n: 55, s: "Tc", nAr: "تكنشيوم", group: "فلزات انتقالية", shells: [2, 8, 18, 13, 2], spdf: "[Kr] 4d<sup>5</sup> 5s<sup>2</sup>", activity: 30, ionType: "metal", ionDesc: "فلز مشع.", phys: "أول عنصر تم تحضيره صناعياً.", chem: "يستخدم بكثرة في التصوير الطبي.", riddle: "أنا أول عنصر صنعه الإنسان، وأرسم صوراً لقلبك.", img: "https://images-of-elements.com/technetium.jpg", abundance: "مصنع اصطناعياً (ناتج عن الانشطار النووي)، نادر جداً في الطبيعة.", melt: "2157°C", boil: "4265°C", density: "11.5 g/cm³" },
+            { z: 44, n: 57, s: "Ru", nAr: "روثينيوم", group: "فلزات انتقالية", shells: [2, 8, 18, 15, 1], spdf: "[Kr] 4d<sup>7</sup> 5s<sup>1</sup>", activity: 32, ionType: "metal", ionDesc: "فلز انتقالي ناد.", phys: "معدن صلب جداً ونادر.", chem: "يستخدم كعامل حفاز في الصناعة.", riddle: "أنا من عائلة البلاتين، وأحب تسريع التفاعلات الكيميائية.", img: "https://images-of-elements.com/ruthenium.jpg", abundance: "القشرة الأرضية (نادر جداً، يوجد مع خامات البلاتين).", melt: "2334°C", boil: "4150°C", density: "12.4 g/cm³" },
+            { z: 45, n: 58, s: "Rh", nAr: "روديوم", group: "فلزات انتقالية", shells: [2, 8, 18, 16, 1], spdf: "[Kr] 4d<sup>8</sup> 5s<sup>1</sup>", activity: 30, ionType: "metal", ionDesc: "فلز ثمين.", phys: "أغلى المعادن ثمناً أحياناً.", chem: "يستخدم في محولات السيارات لتقليل التلوث.", riddle: "أنا أغلى من الذهب، وأحمي البيئة من عوادم السيارات.", img: "https://images-of-elements.com/rhodium.jpg", abundance: "القشرة الأرضية (نادر للغاية، يوجد مع خامات البلاتين والنيكل).", melt: "1964°C", boil: "3695°C", density: "12.4 g/cm³" },
+            { z: 46, n: 60, s: "Pd", nAr: "بالاديوم", group: "فلزات انتقالية", shells: [2, 8, 18, 18, 0], spdf: "[Kr] 4d<sup>10</sup>", activity: 25, ionType: "metal", ionDesc: "فلز انتقالي.", phys: "معدن أبيض لامع يشبه البلاتين.", chem: "له قدرة مذهلة على امتصاص الهيدروجين.", riddle: "أنا كالإسفنجة بالنسبة لغاز الهيدروجين، وأزين المجوهرات.", img: "https://images-of-elements.com/palladium.jpg", abundance: "القشرة الأرضية (يوجد في خامات النيكل والنحاس والبلاتين).", melt: "1554.9°C", boil: "2963°C", density: "12.0 g/cm³" },
+            { z: 47, n: 61, s: "Ag", nAr: "فضة", group: "فلزات انتقالية", shells: [2, 8, 18, 18, 1], spdf: "[Kr] 4d<sup>10</sup> 5s<sup>1</sup>", activity: 40, ionType: "metal", ionDesc: "فلز لامع (+1).", phys: "أفضل موصل للحرارة والكهرباء على الإطلاق.", chem: "تستخدم في صناعة المرايا والحلي.", riddle: "أنا ملكة البريق، وبدوني لا تكتمل المرايا.", img: "https://images-of-elements.com/silver.jpg", abundance: "القشرة الأرضية (كعنصر حر وفي خامات مثل الأرجنتيت).", melt: "961.8°C", boil: "2162°C", density: "10.5 g/cm³" },
+            { z: 48, n: 64, s: "Cd", nAr: "كادميوم", group: "فلزات انتقالية", shells: [2, 8, 18, 18, 2], spdf: "[Kr] 4d<sup>10</sup> 5s<sup>2</sup>", activity: 45, ionType: "metal", ionDesc: "فلز سام.", phys: "معدن طري يشبه الخارصين.", chem: "يستخدم في البطاريات القابلة للشحن.", riddle: "أنا رفيق النيكل في البطاريات، ولكن احذر فأنا سام.", img: "https://images-of-elements.com/cadmium.jpg", abundance: "القشرة الأرضية (منتج ثانوي من تعدين الزنك).", melt: "321.1°C", boil: "767°C", density: "8.65 g/cm³" },
+            { z: 49, n: 66, s: "In", nAr: "إنديوم", group: "فلزات", shells: [2, 8, 18, 18, 3], spdf: "[Kr] 4d<sup>10</sup> 5s<sup>2</sup> 5p<sup>1</sup>", activity: 35, ionType: "metal", ionDesc: "فلز ضعيف.", phys: "معدن ناعم جداً، يصدر صوتاً كالبكاء عند ثنيه.", chem: "أساسي في صناعة شاشات اللمس.", riddle: "أنا من أجعل شاشة هاتفك تستجيب للمستك.", img: "https://images-of-elements.com/indium.jpg", abundance: "القشرة الأرضية (يستخرج بشكل رئيسي من خامات الزنك).", melt: "156.6°C", boil: "2072°C", density: "7.31 g/cm³" },
+            { z: 50, n: 69, s: "Sn", nAr: "قصدير", group: "فلزات", shells: [2, 8, 18, 18, 4], spdf: "[Kr] 4d<sup>10</sup> 5s<sup>2</sup> 5p<sup>2</sup>", activity: 40, ionType: "metal", ionDesc: "فلز.", phys: "معدن فضي لامع ومقاوم للتآكل.", chem: "يستخدم في طلاء علب الأغذية.", riddle: "أنا حافظ أسرار الطعام في العلب المعدنية.", img: "https://images-of-elements.com/tin.jpg", abundance: "القشرة الأرضية (أساساً في خام حجر القصدير الكاسيتريت).", melt: "231.9°C", boil: "2602°C", density: "7.29 g/cm³" },
+            { z: 51, n: 71, s: "Sb", nAr: "أنتيمون", group: "أشباه فلزات", shells: [2, 8, 18, 18, 5], spdf: "[Kr] 4d<sup>10</sup> 5s<sup>2</sup> 5p<sup>3</sup>", activity: 38, ionType: "metalloid", ionDesc: "شبه فلز.", phys: "مادة صلبة لامعة وسريعة الكسر.", chem: "يستخدم في كحل العيون منذ القدم.", riddle: "عرفتني النساء منذ آلاف السنين كزينة للعيون.", img: "https://images-of-elements.com/antimony.jpg", abundance: "القشرة الأرضية (في خام الستبنيت).", melt: "630.6°C", boil: "1587°C", density: "6.68 g/cm³" },
+            { z: 52, n: 76, s: "Te", nAr: "تيلوريوم", group: "أشباه فلزات", shells: [2, 8, 18, 18, 6], spdf: "[Kr] 4d<sup>10</sup> 5s<sup>2</sup> 5p<sup>4</sup>", activity: 42, ionType: "metalloid", ionDesc: "شبه فلز نادر.", phys: "يشبه الفضة ولكنه هش.", chem: "يستخدم في تحسين سبائك النحاس.", riddle: "اسمي مشتق من الأرض، وأنا رفيق الذهب في الطبيعة.", img: "https://images-of-elements.com/tellurium.jpg", abundance: "القشرة الأرضية (نادر جداً، يستخرج من تكرير النحاس).", melt: "449.5°C", boil: "988°C", density: "6.24 g/cm³" },
+            { z: 53, n: 74, s: "I", nAr: "يود", group: "هالوجينات", shells: [2, 8, 18, 18, 7], spdf: "[Kr] 4d<sup>10</sup> 5s<sup>2</sup> 5p<sup>5</sup>", activity: 85, ionType: "non-metal", ionDesc: "لا فلز (-1).", phys: "صلب أسود لامع يتبخر للون بنفسجي.", chem: "ضروري جداً للغدة الدرقية.", riddle: "أنا الدواء الذي يطهر جروحك، وأبخرتي لونها بنفسجي.", img: "https://images-of-elements.com/iodine.jpg", abundance: "مياه البحر والأعشاب البحرية، وتراكمات نترات الصوديوم.", melt: "113.7°C", boil: "184.3°C", density: "4.93 g/cm³" },
+            { z: 54, n: 77, s: "Xe", nAr: "زينون", group: "غازات نبيلة", shells: [2, 8, 18, 18, 8], spdf: "[Kr] 4d<sup>10</sup> 5s<sup>2</sup> 5p<sup>6</sup>", activity: 0, ionType: "noble", ionDesc: "غاز نبيل.", phys: "غاز ثقيل ونادر جداً.", chem: "يستخدم في مصابيح الفلاش القوية.", riddle: "أنا الغاز الغريب، أضيء كالبرق في كاميرات التصوير.", img: "https://images-of-elements.com/xenon.jpg", abundance: "الغلاف الجوي (بكميات نادرة جداً).", melt: "-111.8°C", boil: "-108.1°C", density: "0.0059 g/cm³" },
+            { z: 55, n: 78, s: "Cs", nAr: "سيزيوم", group: "فلزات قلوية", shells: [2, 8, 18, 18, 8, 1], spdf: "[Xe] 6s<sup>1</sup>", activity: 100, ionType: "metal", ionDesc: "أكثر الفلزات نشاطاً.", phys: "سائل ذهبي عند درجات الحرارة الدافئة.", chem: "ينفجر في الماء فور ملامسته.", riddle: "أنا أدق ساعة في العالم، وأنفجر غضباً من الماء.", img: "https://images-of-elements.com/cesium.jpg", abundance: "القشرة الأرضية (في معادن مثل البولوسيت).", melt: "28.5°C", boil: "671°C", density: "1.93 g/cm³" },
+            { z: 56, n: 81, s: "Ba", nAr: "باريوم", group: "فلزات ترابية", shells: [2, 8, 18, 18, 8, 2], spdf: "[Xe] 6s<sup>2</sup>", activity: 82, ionType: "metal", ionDesc: "فلز ترابي نشط.", phys: "معدن فضي ثقيل.", chem: "يستخدم في فحوصات الأشعة للجهاز الهضمي.", riddle: "أنا الصديق الثقيل للأطباء لتصوير الأمعاء بالأشعة.", img: "https://images-of-elements.com/barium.jpg", abundance: "القشرة الأرضية (في معادن الباريت والويثريت).", melt: "727°C", boil: "1897°C", density: "3.51 g/cm³" },
+            { z: 57, n: 82, s: "La", nAr: "لانثانوم", group: "لانثانيدات", shells: [2, 8, 18, 18, 9, 2], spdf: "[Xe] 5d<sup>1</sup> 6s<sup>2</sup>", activity: 45, ionType: "metal", ionDesc: "بداية مجموعة اللانثانيدات.", phys: "معدن فضي ناعم.", chem: "يستخدم في عدسات الكاميرات عالية الجودة.", riddle: "أنا قائد عائلة العناصر النادرة، وأجعل الرؤية أوضح.", img: "https://images-of-elements.com/lanthanum.jpg", abundance: "القشرة الأرضية (في معادن المونازيت والباستنيسيت).", melt: "920°C", boil: "3464°C", density: "6.15 g/cm³" },
+            { z: 58, n: 82, s: "Ce", nAr: "سيريوم", group: "لانثانيدات", shells: [2, 8, 18, 19, 9, 2], spdf: "[Xe] 4f<sup>1</sup> 5d<sup>1</sup> 6s<sup>2</sup>", activity: 50, ionType: "metal", ionDesc: "عنصر نادر.", phys: "أكثر العناصر الأرضية النادرة وفرة.", chem: "يستخدم في أحجار القداحات (الولاعات).", riddle: "أنا شرارة النار في ولاعتك، ومعدن نادر الوجود.", img: "https://images-of-elements.com/cerium.jpg", abundance: "الأكثر وفرة من معادن الأرض النادرة (القشرة الأرضية).", melt: "795°C", boil: "3443°C", density: "6.77 g/cm³" },
+            { z: 59, n: 82, s: "Pr", nAr: "براسوديميوم", group: "لانثانيدات", shells: [2, 8, 18, 21, 8, 2], spdf: "[Xe] 4f<sup>3</sup> 6s<sup>2</sup>", activity: 48, ionType: "metal", ionDesc: "فلز نادر.", phys: "معدن فضي يغطيه الصدأ الأخضر.", chem: "يستخدم لتلوين نظارات النفخ في الزجاج.", riddle: "أنا من يحمي عيون صانعي الزجاج بلوني الأصفر الجميل.", img: "https://images-of-elements.com/praseodymium.jpg", abundance: "القشرة الأرضية (معادن الأرض النادرة).", melt: "931°C", boil: "3520°C", density: "6.77 g/cm³" },
+            { z: 60, n: 84, s: "Nd", nAr: "نيوديميوم", group: "لانثانيدات", shells: [2, 8, 18, 22, 8, 2], spdf: "[Xe] 4f<sup>4</sup> 6s<sup>2</sup>", activity: 50, ionType: "metal", ionDesc: "فلز انتقالي نادر.", phys: "معدن فضي لامع.", chem: "يصنع منه أقوى المغانط الدائمة في العالم.", riddle: "أنا ملك المغانط، وبدوني لن تعمل سماعات أذنك.", img: "https://images-of-elements.com/neodymium.jpg", abundance: "القشرة الأرضية (في خامات المونازيت).", melt: "1024°C", boil: "3074°C", density: "7.01 g/cm³" },
+            { z: 61, n: 84, s: "Pm", nAr: "بروميثيوم", group: "لانثانيدات", shells: [2, 8, 18, 23, 8, 2], spdf: "[Xe] 4f<sup>5</sup> 6s<sup>2</sup>", activity: 30, ionType: "metal", ionDesc: "فلز مشع ونادر.", phys: "عنصر مشع لا يوجد بشكل طبيعي في القشرة الأرضية.", chem: "يستخدم في البطاريات الذرية والمصادر الضوئية.", riddle: "أنا العنصر المفقود في عائلتي، مشع وأضيء في الظلام.", img: "https://images-of-elements.com/promethium.jpg", abundance: "اصطناعي/يوجد بكميات متناهية الصغر من التحلل الإشعاعي.", melt: "1042°C", boil: "3000°C", density: "7.26 g/cm³" },
+            { z: 62, n: 88, s: "Sm", nAr: "ساماريوم", group: "لانثانيدات", shells: [2, 8, 18, 24, 8, 2], spdf: "[Xe] 4f<sup>6</sup> 6s<sup>2</sup>", activity: 45, ionType: "metal", ionDesc: "فلز مغناطيسي.", phys: "معدن فضي صلب نسبياً.", chem: "يستخدم في صناعة مغانط قوية جداً تتحمل الحرارة.", riddle: "أنا سر قوة المغانط في درجات الحرارة العالية.", img: "https://images-of-elements.com/samarium.jpg", abundance: "القشرة الأرضية (في معادن الأرض النادرة).", melt: "1072°C", boil: "1794°C", density: "7.52 g/cm³" },
+            { z: 63, n: 89, s: "Eu", nAr: "أوروبيوم", group: "لانثانيدات", shells: [2, 8, 18, 25, 8, 2], spdf: "[Xe] 4f<sup>7</sup> 6s<sup>2</sup>", activity: 60, ionType: "metal", ionDesc: "فلز نشط كيميائياً.", phys: "أكثر اللانثانيدات تفاعلاً.", chem: "يستخدم لإنتاج اللون الأحمر في شاشات التلفاز.", riddle: "أنا من أجعل شاشتك تتوهج باللون الأحمر الساطع.", img: "https://images-of-elements.com/europium.jpg", abundance: "القشرة الأرضية (في خامات الباستنيسيت والمونازيت).", melt: "822°C", boil: "1529°C", density: "5.24 g/cm³" },
+            { z: 64, n: 93, s: "Gd", nAr: "غادولينيوم", group: "لانثانيدات", shells: [2, 8, 18, 25, 9, 2], spdf: "[Xe] 4f<sup>7</sup> 5d<sup>1</sup> 6s<sup>2</sup>", activity: 40, ionType: "metal", ionDesc: "فلز له خصائص مغناطيسية فريدة.", phys: "معدن فضي لامع.", chem: "يستخدم كمادة تباين في أشعة الرنين المغناطيسي (MRI).", riddle: "أنا صديق أجهزة الرنين المغناطيسي، أساعد في كشف الأسرار الطبية.", img: "https://images-of-elements.com/gadolinium.jpg", abundance: "القشرة الأرضية.", melt: "1312°C", boil: "3273°C", density: "7.90 g/cm³" },
+            { z: 65, n: 94, s: "Tb", nAr: "تيربيوم", group: "لانثانيدات", shells: [2, 8, 18, 27, 8, 2], spdf: "[Xe] 4f<sup>9</sup> 6s<sup>2</sup>", activity: 35, ionType: "metal", ionDesc: "فلز نادر.", phys: "معدن فضي رمادي يمكن قطعه بالسكين.", chem: "يستخدم في إنتاج اللون الأخضر في الشاشات.", riddle: "أنا المسؤول عن اللون الأخضر الفسفوري في أجهزتك.", img: "https://images-of-elements.com/terbium.jpg", abundance: "القشرة الأرضية.", melt: "1356°C", boil: "3230°C", density: "8.23 g/cm³" },
+            { z: 66, n: 97, s: "Dy", nAr: "ديسبروزيوم", group: "لانثانيدات", shells: [2, 8, 18, 28, 8, 2], spdf: "[Xe] 4f<sup>10</sup> 6s<sup>2</sup>", activity: 38, ionType: "metal", ionDesc: "فلز يتمتع بقوة مغناطيسية عالية.", phys: "معدن ناعم وبراق.", chem: "يستخدم في محركات السيارات الكهربائية.", riddle: "اسمي يعني (يصعب الحصول عليه)، وأنا قلب المحركات الحديثة.", img: "https://images-of-elements.com/dysprosium.jpg", abundance: "القشرة الأرضية.", melt: "1407°C", boil: "2562°C", density: "8.55 g/cm³" },
+            { z: 67, n: 98, s: "Ho", nAr: "هولميوم", group: "لانثانيدات", shells: [2, 8, 18, 29, 8, 2], spdf: "[Xe] 4f<sup>11</sup> 6s<sup>2</sup>", activity: 30, ionType: "metal", ionDesc: "فلز له أعلى عزم مغناطيسي.", phys: "معدن فضي طري.", chem: "يستخدم في صناعة أقوى الليزرات الطبية.", riddle: "أنا ملك القوة المغناطيسية، وأحمل اسم مدينة ستوكهولم.", img: "https://images-of-elements.com/holmium.jpg", abundance: "القشرة الأرضية.", melt: "1470°C", boil: "2700°C", density: "8.80 g/cm³" },
+            { z: 68, n: 99, s: "Er", nAr: "إربيوم", group: "لانثانيدات", shells: [2, 8, 18, 30, 8, 2], spdf: "[Xe] 4f<sup>12</sup> 6s<sup>2</sup>", activity: 32, ionType: "metal", ionDesc: "فلز يستخدم في الألياف البصرية.", phys: "معدن فضي وردي.", chem: "يستخدم كمضخم للإشارات في كابلات الإنترنت.", riddle: "أنا من أجعل الإنترنت يسافر لمسافات طويلة دون ضياع.", img: "https://images-of-elements.com/erbium.jpg", abundance: "القشرة الأرضية.", melt: "1529°C", boil: "2868°C", density: "9.07 g/cm³" },
+            { z: 69, n: 100, s: "Tm", nAr: "ثوليوم", group: "لانثانيدات", shells: [2, 8, 18, 31, 8, 2], spdf: "[Xe] 4f<sup>13</sup> 6s<sup>2</sup>", activity: 25, ionType: "metal", ionDesc: "أندر اللانثانيدات غير المشعة.", phys: "معدن رمادي فضي لامع.", chem: "يستخدم في أجهزة الأشعة السينية المحمولة.", riddle: "أنا الأندر في عائلتي، وأساعد الأطباء في الميدان.", img: "https://images-of-elements.com/thulium.jpg", abundance: "القشرة الأرضية (أندر العناصر الأرضية النادرة المستقرة).", melt: "1545°C", boil: "1950°C", density: "9.32 g/cm³" },
+            { z: 70, n: 103, s: "Yb", nAr: "إتيربيوم", group: "لانثانيدات", shells: [2, 8, 18, 32, 8, 2], spdf: "[Xe] 4f<sup>14</sup> 6s<sup>2</sup>", activity: 28, ionType: "metal", ionDesc: "فلز قابل للطرق والسحب.", phys: "معدن ناعم ولامع.", chem: "يستخدم في الساعات الذرية المتطورة.", riddle: "أنا من يحافظ على دقة الوقت في الساعات الذرية.", img: "https://images-of-elements.com/ytterbium.jpg", abundance: "القشرة الأرضية.", melt: "824°C", boil: "1196°C", density: "6.90 g/cm³" },
+            { z: 71, n: 104, s: "Lu", nAr: "لوتيشيوم", group: "لانثانيدات", shells: [2, 8, 18, 32, 9, 2], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>1</sup> 6s<sup>2</sup>", activity: 20, ionType: "metal", ionDesc: "آخر اللانثانيدات وأصلدها.", phys: "معدن فضي صلب وكثيف.", chem: "يستخدم في تحديد عمر النيازك.", riddle: "أنا خاتمة العائلة النادرة، ومؤرخ النيازك القادمة من الفضاء.", img: "https://images-of-elements.com/lutetium.jpg", abundance: "القشرة الأرضية.", melt: "1652°C", boil: "3402°C", density: "9.84 g/cm³" },
+            { z: 72, n: 106, s: "Hf", nAr: "هافنيوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 10, 2], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>2</sup> 6s<sup>2</sup>", activity: 30, ionType: "metal", ionDesc: "فلز مقاوم للحرارة العالية.", phys: "معدن رمادي فضي براق.", chem: "يستخدم في قضبان التحكم في المفاعلات النووية.", riddle: "أنا حارس المفاعلات النووية، أمتص النيوترونات ببراعة.", img: "https://images-of-elements.com/hafnium.jpg", abundance: "القشرة الأرضية (يوجد دائماً مع خامات الزركونيوم).", melt: "2233°C", boil: "4603°C", density: "13.3 g/cm³" },
+            { z: 73, n: 108, s: "Ta", nAr: "تانتالوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 11, 2], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>3</sup> 6s<sup>2</sup>", activity: 25, ionType: "metal", ionDesc: "فلز مقاوم جداً للتآكل.", phys: "معدن ثقيل وصلب.", chem: "يستخدم في صناعة المكثفات لهواتفنا الذكية.", riddle: "تجدني في هاتفك، أصمد أمام الأحماض ولا أتأثر.", img: "https://images-of-elements.com/tantalum.jpg", abundance: "القشرة الأرضية (في معدن التانتاليت).", melt: "2996°C", boil: "5425°C", density: "16.4 g/cm³" },
+            { z: 74, n: 110, s: "W", nAr: "تنجستن", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 12, 2], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>4</sup> 6s<sup>2</sup>", activity: 22, ionType: "metal", ionDesc: "صاحب أعلى نقطة انصهار.", phys: "معدن صلب جداً ورمادي.", chem: "يستخدم في فتائل المصابيح القديمة.", riddle: "أتحمل حرارة لا يتحملها غيري، كنت أضيء مصابيح بيوتكم.", img: "https://images-of-elements.com/tungsten.jpg", abundance: "القشرة الأرضية (في خامات الولفراميت والشيليت).", melt: "3422°C", boil: "5555°C", density: "19.3 g/cm³" },
+            { z: 75, n: 111, s: "Re", nAr: "رينيوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 13, 2], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>5</sup> 6s<sup>2</sup>", activity: 18, ionType: "metal", ionDesc: "فلز نادر جداً وكثيف.", phys: "معدن فضي لامع.", chem: "يستخدم في محركات النفاثات العملاقة.", riddle: "أنا من أندر العناصر، وأقوي محركات الطائرات النفاثة.", img: "https://images-of-elements.com/rhenium.jpg", abundance: "القشرة الأرضية (نادر جداً، منتج ثانوي لتعدين الموليبدينوم).", melt: "3186°C", boil: "5596°C", density: "21.0 g/cm³" },
+            { z: 76, n: 114, s: "Os", nAr: "أوزميوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 14, 2], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>6</sup> 6s<sup>2</sup>", activity: 15, ionType: "metal", ionDesc: "أكثر العناصر كثافة في الطبيعة.", phys: "معدن صلب وهش ذو لون أزرق رمادي.", chem: "يستخدم في رؤوس أقلام الحبر الفاخرة.", riddle: "أنا الأثقل على الإطلاق، لمسة مني تجعل القلم ينساب.", img: "https://images-of-elements.com/osmium.jpg", abundance: "القشرة الأرضية (مع خامات البلاتين).", melt: "3033°C", boil: "5012°C", density: "22.59 g/cm³" },
+            { z: 77, n: 115, s: "Ir", nAr: "إريديوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 15, 2], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>7</sup> 6s<sup>2</sup>", activity: 12, ionType: "metal", ionDesc: "أكثر المعادن مقاومة للتآكل.", phys: "معدن صلب جداً وهش ولونه أبيض فضي.", chem: "يرتبط بالنيازك التي انقرضت بسببها الديناصورات.", riddle: "أنا رسول السماء، كشفت سر انقراض الديناصورات.", img: "https://images-of-elements.com/iridium.jpg", abundance: "القشرة الأرضية (نادر، يتواجد بكثرة في النيازك).", melt: "2446°C", boil: "4130°C", density: "22.56 g/cm³" },
+            { z: 78, n: 117, s: "Pt", nAr: "بلاتين", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 17, 1], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>9</sup> 6s<sup>1</sup>", activity: 10, ionType: "metal", ionDesc: "فلز ثمين وغير نشط كيميائياً.", phys: "معدن فضي أبيض جميل.", chem: "يستخدم في المجوهرات وفي محولات السيارات.", riddle: "أنا الذهب الأبيض، أحمي البيئة وأزين الجميلات.", img: "https://images-of-elements.com/platinum.jpg", abundance: "القشرة الأرضية (يوجد حراً كشذرات).", melt: "1768°C", boil: "3825°C", density: "21.45 g/cm³" },
+            { z: 79, n: 118, s: "Au", nAr: "ذهب", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 18, 1], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>10</sup> 6s<sup>1</sup>", activity: 5, ionType: "metal", ionDesc: "فلز نبيل وخامل جداً.", phys: "معدن أصفر لامع لا يصدأ.", chem: "أفضل موصل للكهرباء في الإلكترونيات الدقيقة.", riddle: "أنا ملك المعادن، قيمتي في بريقي الذي لا ينطفئ.", img: "https://images-of-elements.com/gold.jpg", abundance: "القشرة الأرضية (في العروق الصخرية ورواسب الأنهار).", melt: "1064°C", boil: "2970°C", density: "19.30 g/cm³" },
+            { z: 80, n: 121, s: "Hg", nAr: "زئبق", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 18, 2], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>10</sup> 6s<sup>2</sup>", activity: 15, ionType: "metal", ionDesc: "الفلز الوحيد السائل في حرارة الغرفة.", phys: "سائل فضي كثيف وسام.", chem: "يستخدم في مقاييس الحرارة والضغط.", riddle: "أنا المعدن السائل، أرتفع حين تسخن وأهبط حين تبرد.", img: "https://images-of-elements.com/mercury.jpg", abundance: "القشرة الأرضية (أساساً في خام الزنجفر).", melt: "-38.8°C", boil: "356.7°C", density: "13.53 g/cm³" },
+            { z: 81, n: 123, s: "Tl", nAr: "ثاليوم", group: "فلزات", shells: [2, 8, 18, 32, 18, 3], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>10</sup> 6s<sup>2</sup> 6p<sup>1</sup>", activity: 30, ionType: "metal", ionDesc: "فلز طري وسام جداً.", phys: "معدن رمادي يشبه الرصاص.", chem: "كان يستخدم قديماً كسم للفئران.", riddle: "أنا القاتل الصامت، سام جداً وأشبه الرصاص في شكلي.", img: "https://images-of-elements.com/thallium.jpg", abundance: "القشرة الأرضية (منتج ثانوي لتعدين النحاس والزنك والرصاص).", melt: "304°C", boil: "1473°C", density: "11.85 g/cm³" },
+            { z: 82, n: 125, s: "Pb", nAr: "رصاص", group: "فلزات", shells: [2, 8, 18, 32, 18, 4], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>10</sup> 6s<sup>2</sup> 6p<sup>2</sup>", activity: 25, ionType: "metal", ionDesc: "فلز ثقيل وضعيف.", phys: "معدن رمادي مزرق وسهل التشكيل.", chem: "يستخدم للحماية من الأشعة السينية.", riddle: "أنا درعك ضد الأشعة، وثقيل جداً رغم طراوتي.", img: "https://images-of-elements.com/lead.jpg", abundance: "القشرة الأرضية (أساساً في خام الغالينا).", melt: "327.5°C", boil: "1749°C", density: "11.34 g/cm³" },
+            { z: 83, n: 126, s: "Bi", nAr: "بزموت", group: "فلزات", shells: [2, 8, 18, 32, 18, 5], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>10</sup> 6s<sup>2</sup> 6p<sup>3</sup>", activity: 20, ionType: "metal", ionDesc: "أكثر الفلزات مغناطيسية معاكسة.", phys: "معدن هش بلمعة وردية جميلة.", chem: "يستخدم في أدوية المعدة.", riddle: "بلوراتي تشبه القلاع الملونة، وأريح آلام معدتك.", img: "https://images-of-elements.com/bismuth.jpg", abundance: "القشرة الأرضية (يوجد كعنصر حر وفي خامات البزموتيت).", melt: "271.5°C", boil: "1564°C", density: "9.78 g/cm³" },
+            { z: 84, n: 125, s: "Po", nAr: "بولونيوم", group: "أشباه فلزات", shells: [2, 8, 18, 32, 18, 6], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>10</sup> 6s<sup>2</sup> 6p<sup>4</sup>", activity: 40, ionType: "metalloid", ionDesc: "عنصر مشع وسام جداً.", phys: "معدن فضي يبعث ضوءاً أزرق.", chem: "اكتشفته ماري كوري وسمي تيمناً بوطنها.", riddle: "أنا أول عنصر اكتشفته ماري كوري، مشع وخطير.", img: "https://images-of-elements.com/polonium.jpg", abundance: "القشرة الأرضية (نادر جداً، ينتج من تحلل اليورانيوم).", melt: "254°C", boil: "962°C", density: "9.20 g/cm³" },
+            { z: 85, n: 125, s: "At", nAr: "أستاتين", group: "هالوجينات", shells: [2, 8, 18, 32, 18, 7], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>10</sup> 6s<sup>2</sup> 6p<sup>5</sup>", activity: 50, ionType: "non-metal", ionDesc: "أندر عنصر طبيعي في الأرض.", phys: "عنصر مشع وغير مستقر إطلاقاً.", chem: "لا توجد منه سوى كميات ضئيلة جداً.", riddle: "أنا العنصر الشبح، أختفي قبل أن تمسكني.", img: "https://images-of-elements.com/astatine.jpg", abundance: "القشرة الأرضية (أندر العناصر الطبيعية، أقل من 30 جرام في الكوكب بأكمله).", melt: "302°C", boil: "337°C", density: "7.0 g/cm³ (مقدر)" },
+            { z: 86, n: 136, s: "Rn", nAr: "رادون", group: "غازات نبيلة", shells: [2, 8, 18, 32, 18, 8], spdf: "[Xe] 4f<sup>14</sup> 5d<sup>10</sup> 6s<sup>2</sup> 6p<sup>6</sup>", activity: 0, ionType: "noble", ionDesc: "غاز نبيل مشع.", phys: "غاز عديم اللون والرائحة ولكنه خطير.", chem: "يتسرب من الصخور والتربة.", riddle: "أنا الغاز النبيل الوحيد الذي يهدد صحتك في صمت.", img: "https://images-of-elements.com/radon.jpg", abundance: "يتسرب كغاز من التربة والصخور (نتيجة تحلل الراديوم).", melt: "-71°C", boil: "-61.7°C", density: "0.0097 g/cm³" },
+            { z: 87, n: 136, s: "Fr", nAr: "فرانسيوم", group: "فلزات قلوية", shells: [2, 8, 18, 32, 18, 8, 1], spdf: "[Rn] 7s<sup>1</sup>", activity: 100, ionType: "metal", ionDesc: "عنصر مشع وغير مستقر للغاية.", phys: "فلز قلوى شديد النشاط.", chem: "ثاني أندر عنصر في القشرة الأرضية.", riddle: "أنا أنشط الفلزات وأكثرها قلقاً، أحمل اسم فرنسا.", img: "https://images-of-elements.com/francium.jpg", abundance: "القشرة الأرضية (نادر جداً، يتحلل سريعاً جداً).", melt: "27°C", boil: "677°C", density: "1.87 g/cm³ (مقدر)" },
+            { z: 88, n: 138, s: "Ra", nAr: "راديوم", group: "فلزات ترابية", shells: [2, 8, 18, 32, 18, 8, 2], spdf: "[Rn] 7s<sup>2</sup>", activity: 80, ionType: "metal", ionDesc: "فلز مشع تاريخي.", phys: "معدن أبيض يضيء في الظلام.", chem: "كان يستخدم قديماً في ساعات اليد المضيئة.", riddle: "كنت أضيء عقارب الساعات قبل أن يعرف الناس خطري.", img: "https://images-of-elements.com/radium.jpg", abundance: "القشرة الأرضية (يستخرج من خامات اليورانيوم مثل البتشبلند).", melt: "700°C", boil: "1737°C", density: "5.5 g/cm³" },
+            { z: 89, n: 138, s: "Ac", nAr: "أكتينيوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 18, 9, 2], spdf: "[Rn] 6d<sup>1</sup> 7s<sup>2</sup>", activity: 40, ionType: "metal", ionDesc: "بداية عائلة الأكتينيدات.", phys: "معدن فضي يضيء بضوء أزرق.", chem: "مشع جداً وأكثر نشاطاً من الراديوم.", riddle: "أنا قائد العائلة المشعة، أضيء كالسماء في الليل.", img: "https://images-of-elements.com/actinium.jpg", abundance: "القشرة الأرضية (نادر جداً، ناتج عن تحلل اليورانيوم).", melt: "1050°C", boil: "3198°C", density: "10.07 g/cm³" },
+            { z: 90, n: 142, s: "Th", nAr: "ثوريوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 18, 10, 2], spdf: "[Rn] 6d<sup>2</sup> 7s<sup>2</sup>", activity: 35, ionType: "metal", ionDesc: "وقود نووي مستقبلي.", phys: "معدن فضي لامع يتحول لأسود.", chem: "أكثر أماناً من اليورانيوم في المفاعلات.", riddle: "أنا وقود المستقبل النظيف، أحمل اسم إله الرعد.", img: "https://images-of-elements.com/thorium.jpg", abundance: "القشرة الأرضية (في معادن مثل المونازيت والثوريت).", melt: "1750°C", boil: "4788°C", density: "11.7 g/cm³" },
+            { z: 91, n: 140, s: "Pa", nAr: "بروتكتينيوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 20, 9, 2], spdf: "[Rn] 5f<sup>2</sup> 6d<sup>1</sup> 7s<sup>2</sup>", activity: 30, ionType: "metal", ionDesc: "عنصر مشع نادر وسام.", phys: "معدن فضي لامع وصلب.", chem: "عنصر وسيط في سلسلة تحلل اليورانيوم.", riddle: "أنا العنصر النادر بين الثوريوم واليورانيوم.", img: "https://images-of-elements.com/protactinium.jpg", abundance: "القشرة الأرضية (من منتجات تحلل اليورانيوم، نادر جداً).", melt: "1568°C", boil: "4027°C", density: "15.37 g/cm³" },
+            { z: 92, n: 146, s: "U", nAr: "يورانيوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 21, 9, 2], spdf: "[Rn] 5f<sup>3</sup> 6d<sup>1</sup> 7s<sup>2</sup>", activity: 50, ionType: "metal", ionDesc: "أشهر وقود للمفاعلات النووية.", phys: "معدن ثقيل جداً وفضي.", chem: "مصدر هائل للطاقة والأسلحة النووية.", riddle: "أنا عملاق الطاقة النووية، اسمي كاسم كوكب بعيد.", img: "https://images-of-elements.com/uranium.jpg", abundance: "القشرة الأرضية (في خامات البتشبلند واليورانينيت).", melt: "1132.2°C", boil: "4131°C", density: "19.1 g/cm³" },
+            { z: 93, n: 144, s: "Np", nAr: "نبتونيوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 22, 9, 2], spdf: "[Rn] 5f<sup>4</sup> 6d<sup>1</sup> 7s<sup>2</sup>", activity: 45, ionType: "metal", ionDesc: "أول عنصر اصطناعي بعد اليورانيوم.", phys: "معدن فضي صلب.", chem: "ينتج في المفاعلات النووية.", riddle: "ولدت في المختبر بعد اليورانيوم، وأحمل اسم كوكب البحر.", img: "https://images-of-elements.com/neptunium.jpg", abundance: "ينتج اصطناعياً في المفاعلات النووية (يوجد بكميات نادرة في خامات اليورانيوم).", melt: "639°C", boil: "3902°C", density: "20.2 g/cm³" },
+            { z: 94, n: 150, s: "Pu", nAr: "بلوتونيوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 24, 8, 2], spdf: "[Rn] 5f<sup>6</sup> 7s<sup>2</sup>", activity: 60, ionType: "metal", ionDesc: "أخطر عنصر مشع اصطناعي.", phys: "معدن فضي لامع يتأكسد بسرعة.", chem: "يستخدم في القنابل الذرية والمركبات الفضائية.", riddle: "أنا وقود الرحلات الفضائية البعيدة، وأخطر ما صنعه الإنسان.", img: "https://images-of-elements.com/plutonium.jpg", abundance: "ينتج بشكل أساسي في المفاعلات النووية (مصنع).", melt: "640°C", boil: "3228°C", density: "19.82 g/cm³" },
+            { z: 95, n: 148, s: "Am", nAr: "أمريسيوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 25, 8, 2], spdf: "[Rn] 5f<sup>7</sup> 7s<sup>2</sup>", activity: 40, ionType: "metal", ionDesc: "عنصر مشع مفيد.", phys: "معدن فضي أبيض.", chem: "يستخدم في كواشف الدخان في المنازل.", riddle: "أنا الحارس في سقف منزلك، أحذرك من الدخان.", img: "https://images-of-elements.com/americium.jpg", abundance: "عنصر اصطناعي (ينتج من قذف البلوتونيوم).", melt: "1176°C", boil: "2607°C", density: "12 g/cm³" },
+            { z: 96, n: 151, s: "Cm", nAr: "كوريوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 25, 9, 2], spdf: "[Rn] 5f<sup>7</sup> 6d<sup>1</sup> 7s<sup>2</sup>", activity: 35, ionType: "metal", ionDesc: "عنصر مشع قوى.", phys: "معدن صلب ولامع يضيء باللون الأرجواني.", chem: "سمي تيمناً بالعالمة ماري كوري وزوجها.", riddle: "أحمل اسم عائلة ماري كوري، وأضيء بوهج أرجواني.", img: "https://images-of-elements.com/curium.jpg", abundance: "عنصر اصطناعي لا يوجد في الطبيعة.", melt: "1340°C", boil: "3110°C", density: "13.51 g/cm³" },
+            { z: 97, n: 150, s: "Bk", nAr: "بركليوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 27, 8, 2], spdf: "[Rn] 5f<sup>9</sup> 7s<sup>2</sup>", activity: 30, ionType: "metal", ionDesc: "عنصر مشع اصطناعي.", phys: "معدن فضي ناعم.", chem: "اكتشف في مدينة بيركلي بكاليفورنيا.", riddle: "أنا ابن مدينة بيركلي، ولدت في المختبرات العلمية.", img: "https://images-of-elements.com/berkelium.jpg", abundance: "اصطناعي (ينتج في المفاعلات النووية المتقدمة بكميات ضئيلة).", melt: "986°C", boil: "2627°C", density: "14.78 g/cm³" },
+            { z: 98, n: 153, s: "Cf", nAr: "كاليفورنيوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 28, 8, 2], spdf: "[Rn] 5f<sup>10</sup> 7s<sup>2</sup>", activity: 45, ionType: "metal", ionDesc: "مصدر قوى للنيوترونات.", phys: "معدن مشع فضي.", chem: "يستخدم لبدء تشغيل المفاعلات النووية.", riddle: "أنا أغلى من الذهب بكثير، وأطلق نيوترونات قوية.", img: "https://images-of-elements.com/californium.jpg", abundance: "اصطناعي باهظ الثمن والنادر جداً (ينتج عبر مسرعات الجسيمات).", melt: "900°C", boil: "1470°C (مقدر)", density: "15.1 g/cm³" },
+            { z: 99, n: 153, s: "Es", nAr: "أينشتاينيوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 29, 8, 2], spdf: "[Rn] 5f<sup>11</sup> 7s<sup>2</sup>", activity: 25, ionType: "metal", ionDesc: "عنصر مشع تم اكتشافه في حطام قنبلة.", phys: "معدن فضي ناعم يضيء باللون الأزرق.", chem: "سمي تيمناً بألبرت أينشتاين.", riddle: "أحمل اسم أعظم عالم في التاريخ، وولدت من قلب انفجار.", img: "https://images-of-elements.com/einsteinium.jpg", abundance: "اصطناعي (اكتشف في بقايا أول اختبار قنبلة هيدروجينية).", melt: "860°C", boil: "غير محدد", density: "8.84 g/cm³ (مقدر)" },
+            { z: 100, n: 157, s: "Fm", nAr: "فيرميوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 30, 8, 2], spdf: "[Rn] 5f<sup>12</sup> 7s<sup>2</sup>", activity: 20, ionType: "metal", ionDesc: "أثقل عنصر يمكن إنتاجه بقذف النيوترونات.", phys: "عنصر مشع ونادر للغاية.", chem: "سمي تيمناً بالعالم إنريكو فيرمي.", riddle: "أنا الرقم 100، خاتمة العناصر التي نصنعها بالنيوترونات.", img: "https://images-of-elements.com/fermium.jpg", abundance: "عنصر اصطناعي لا يتواجد في الطبيعة.", melt: "1527°C", boil: "غير محدد", density: "غير محدد" },
+            { z: 101, n: 157, s: "Md", nAr: "مندليفيوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 31, 8, 2], spdf: "[Rn] 5f<sup>13</sup> 7s<sup>2</sup>", activity: 20, ionType: "metal", ionDesc: "عنصر مشع محضر صناعياً.", phys: "فلز مشع صلب.", chem: "تم اكتشافه بقذف عنصر الأينشتاينيوم.", riddle: "أحمل اسم الأب الروحي للجدول الدوري، ديمتري مندليف.", img: "https://images-of-elements.com/mendelevium.jpg", abundance: "عنصر اصطناعي (أنتجت منه ذرات معدودة فقط).", melt: "827°C (مقدر)", boil: "غير محدد", density: "غير محدد" },
+            { z: 102, n: 157, s: "No", nAr: "نوبليوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 32, 8, 2], spdf: "[Rn] 5f<sup>14</sup> 7s<sup>2</sup>", activity: 15, ionType: "metal", ionDesc: "عنصر ما بعد اليورانيوم.", phys: "معدن مشع غير مستقر.", chem: "يوجد فقط في المختبرات النووية المتطورة.", riddle: "أحمل اسم مخترع الديناميت وصاحب أشهر جائزة في العالم.", img: "https://images-of-elements.com/nobelium.jpg", abundance: "اصطناعي تماماً (يصنع في مسرعات الجسيمات).", melt: "827°C (مقدر)", boil: "غير محدد", density: "غير محدد" },
+            { z: 103, n: 159, s: "Lr", nAr: "لورنسيوم", group: "أكتينيدات", shells: [2, 8, 18, 32, 32, 9, 2], spdf: "[Rn] 5f<sup>14</sup> 7s<sup>2</sup> 7p<sup>1</sup>", activity: 15, ionType: "metal", ionDesc: "آخر الأكتينيدات.", phys: "عنصر مشع وقصير العمر جداً.", chem: "اكتشف في مختبر لورنس بيركلي.", riddle: "أنا الخاتم لعائلة الأكتينيدات المشعة.", img: "https://images-of-elements.com/lawrencium.jpg", abundance: "اصطناعي بحت ولا يستمر طويلاً.", melt: "1627°C (مقدر)", boil: "غير محدد", density: "غير محدد" },
+            { z: 104, n: 157, s: "Rf", nAr: "رذرفورديوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 32, 10, 2], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>2</sup> 7s<sup>2</sup>", activity: 10, ionType: "metal", ionDesc: "أول عنصر بعد الأكتينيدات.", phys: "عنصر اصطناعي فائق الثقل.", chem: "عمر نصفه قصير جداً (دقائق).", riddle: "أحمل اسم العالم الذي اكتشف نواة الذرة.", img: "https://images-of-elements.com/rutherfordium.jpg", abundance: "اصطناعي، يتم تصنيع ذرات معدودة منه.", melt: "2100°C (مقدر)", boil: "5500°C (مقدر)", density: "23.2 g/cm³ (مقدر)" },
+            { z: 105, n: 157, s: "Db", nAr: "دوبنيوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 32, 11, 2], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>3</sup> 7s<sup>2</sup>", activity: 10, ionType: "metal", ionDesc: "عنصر انتقالي مشع.", phys: "فلز اصطناعي غير مستقر.", chem: "سمي نسبة إلى مدينة دوبنا الروسية للأبحاث النووية.", riddle: "ولدت في مختبرات روسيا، وأنا من العناصر فائقة الثقل.", img: "https://images-of-elements.com/dubnium.jpg", abundance: "عنصر اصطناعي لا يتواجد في الطبيعة.", melt: "غير محدد", boil: "غير محدد", density: "29.3 g/cm³ (مقدر)" },
+            { z: 106, n: 160, s: "Sg", nAr: "سيبورغيوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 32, 12, 2], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>4</sup> 7s<sup>2</sup>", activity: 10, ionType: "metal", ionDesc: "عنصر اصطناعي مشع.", phys: "معدن غير مستقر كيميائياً.", chem: "سمي تكريماً للعالم غلين سيبورغ.", riddle: "أنا أول عنصر سمي باسم عالم وهو لا يزال على قيد الحياة.", img: "https://images-of-elements.com/seaborgium.jpg", abundance: "عنصر اصطناعي ثقيل جداً وسريع التحلل.", melt: "غير محدد", boil: "غير محدد", density: "35 g/cm³ (مقدر)" },
+            { z: 107, n: 163, s: "Bh", nAr: "بوريوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 32, 13, 2], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>5</sup> 7s<sup>2</sup>", activity: 5, ionType: "metal", ionDesc: "عنصر مشع اصطناعي.", phys: "فلز انتقالي ثقيل جداً.", chem: "يتحلل بسرعة كبيرة عن طريق إشعاع ألفا.", riddle: "أحمل اسم نيلز بور، واضع نموذج الذرة الشهير.", img: "https://images-of-elements.com/bohrium.jpg", abundance: "اصطناعي بالكامل، يتحلل في أجزاء من الثانية.", melt: "غير محدد", boil: "غير محدد", density: "37.1 g/cm³ (مقدر)" },
+            { z: 108, n: 161, s: "Hs", nAr: "هاسيوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 32, 14, 2], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>6</sup> 7s<sup>2</sup>", activity: 5, ionType: "metal", ionDesc: "عنصر انتقالي فائق الثقل.", phys: "يتوقع أن يكون صلباً في حرارة الغرفة.", chem: "تم إنتاجه عن طريق قذف الرصاص بالحديد.", riddle: "اسمي مشتق من الولاية الألمانية 'هسن' حيث تم اكتشافي.", img: "https://images-of-elements.com/hassium.jpg", abundance: "اصطناعي ولا يوجد إطلاقاً في الطبيعة.", melt: "غير محدد", boil: "غير محدد", density: "41 g/cm³ (مقدر)" },
+            { z: 109, n: 167, s: "Mt", nAr: "مايتنريوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 32, 15, 2], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>7</sup> 7s<sup>2</sup>", activity: 5, ionType: "metal", ionDesc: "عنصر اصطناعي مشع.", phys: "غير مستقر تماماً.", chem: "ينتج في مسرعات الجسيمات فقط.", riddle: "أنا العنصر الوحيد الذي سمي باسم امرأة عالمة (ليز مايتنر).", img: "https://images-of-elements.com/meitnerium.jpg", abundance: "ينتج فقط كذرات متفرقة في المسرعات.", melt: "غير محدد", boil: "غير محدد", density: "37.4 g/cm³ (مقدر)" },
+            { z: 110, n: 171, s: "Ds", nAr: "دارمشتاديوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 32, 16, 2], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>8</sup> 7s<sup>2</sup>", activity: 5, ionType: "metal", ionDesc: "عنصر ثقيل جداً ومشع.", phys: "يختفي في أجزاء من الثانية.", chem: "يصنف كفلز انتقالي من خلال موقعه.", riddle: "اسمي يخلد مدينة دارمشتات الألمانية مركز الاكتشافات النووية.", img: "https://images-of-elements.com/darmstadtium.jpg", abundance: "مصنع معملياً فقط، أجزاء من الثانية.", melt: "غير محدد", boil: "غير محدد", density: "34.8 g/cm³ (مقدر)" },
+            { z: 111, n: 171, s: "Rg", nAr: "رونتجينيوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 32, 17, 2], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>9</sup> 7s<sup>2</sup>", activity: 5, ionType: "metal", ionDesc: "عنصر مشع وفائق الثقل.", phys: "معدن اصطناعي غير مستقر.", chem: "يتوقع أن يكون لونه ذهبياً أو نحاسياً.", riddle: "أحمل اسم مكتشف الأشعة السينية (أشعة X).", img: "https://images-of-elements.com/roentgenium.jpg", abundance: "عنصر اصطناعي، يختفي فور ظهوره.", melt: "غير محدد", boil: "غير محدد", density: "28.7 g/cm³ (مقدر)" },
+            { z: 112, n: 173, s: "Cn", nAr: "كوبرنيسيوم", group: "فلزات انتقالية", shells: [2, 8, 18, 32, 32, 18, 2], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>10</sup> 7s<sup>2</sup>", activity: 5, ionType: "metal", ionDesc: "عنصر انتقالي مشع.", phys: "قد يكون غازاً في درجة حرارة الغرفة.", chem: "سمي نسبة لعالم الفلك نيكولاس كوبرنيكوس.", riddle: "أنا ثقيل جداً وسميت تيمناً بمن قال أن الأرض تدور حول الشمس.", img: "https://images-of-elements.com/copernicium.jpg", abundance: "اصطناعي فائق الثقل.", melt: "285 K (مقدر)", boil: "340 K (مقدر)", density: "23.7 g/cm³ (مقدر)" },
+            { z: 113, n: 173, s: "Nh", nAr: "نيهونيوم", group: "فلزات", shells: [2, 8, 18, 32, 32, 18, 3], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>10</sup> 7s<sup>2</sup> 7p<sup>1</sup>", activity: 5, ionType: "metal", ionDesc: "أول عنصر يكتشف في آسيا.", phys: "فلز اصطناعي شديد النشاط الإشعاعي.", chem: "اكتشف في مركز ريكين باليابان.", riddle: "اسمي يعني 'أرض الشمس المشرقة'، وهو الاسم الياباني لليابان.", img: "https://images-of-elements.com/nihonium.jpg", abundance: "تم تصنيع ذرات معدودة فقط (اليابان).", melt: "430°C (مقدر)", boil: "1130°C (مقدر)", density: "16 g/cm³ (مقدر)" },
+            { z: 114, n: 175, s: "Fl", nAr: "فليروفيوم", group: "فلزات", shells: [2, 8, 18, 32, 32, 18, 4], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>10</sup> 7s<sup>2</sup> 7p<sup>2</sup>", activity: 5, ionType: "metal", ionDesc: "عنصر اصطناعي فائق الثقل.", phys: "يتحلل بسرعة ولا يوجد في الطبيعة.", chem: "سمي نسبة لمختبر فليروف للتفاعلات النووية.", riddle: "أنا ابن المختبرات الروسية، وأعيش لأقل من ثانية.", img: "https://images-of-elements.com/flerovium.jpg", abundance: "اصطناعي بحت.", melt: "-73°C (مقدر)", boil: "107°C (مقدر)", density: "14 g/cm³ (مقدر)" },
+            { z: 115, n: 173, s: "Mc", nAr: "موسكوفيوم", group: "فلزات", shells: [2, 8, 18, 32, 32, 18, 5], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>10</sup> 7s<sup>2</sup> 7p<sup>3</sup>", activity: 5, ionType: "metal", ionDesc: "عنصر مشع جداً.", phys: "يتوقع أن يكون فلزاً صلباً وكثيفاً.", chem: "اكتشفه فريق مشترك من العلماء الروس والأمريكيين.", riddle: "اسمي مشتق من مدينة موسكو العريقة.", img: "https://images-of-elements.com/moscovium.jpg", abundance: "أنتجت ذراته في مختبرات روسيا.", melt: "400°C (مقدر)", boil: "1100°C (مقدر)", density: "13.5 g/cm³ (مقدر)" },
+            { z: 116, n: 177, s: "Lv", nAr: "ليفيرموريوم", group: "فلزات", shells: [2, 8, 18, 32, 32, 18, 6], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>10</sup> 7s<sup>2</sup> 7p<sup>4</sup>", activity: 5, ionType: "metal", ionDesc: "عنصر اصطناعي فائق الثقل.", phys: "يختفي فور إنتاجه في المعجلات.", chem: "سمي نسبة لمختبر لورنس ليفيرمور الوطني.", riddle: "أحمل اسم مختبر شهير في ولاية كاليفورنيا.", img: "https://images-of-elements.com/livermorium.jpg", abundance: "اصطناعي قصير الأجل.", melt: "364°C (مقدر)", boil: "762°C (مقدر)", density: "12.9 g/cm³ (مقدر)" },
+            { z: 117, n: 177, s: "Ts", nAr: "تينيسين", group: "هالوجينات", shells: [2, 8, 18, 32, 32, 18, 7], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>10</sup> 7s<sup>2</sup> 7p<sup>5</sup>", activity: 5, ionType: "non-metal", ionDesc: "أثقل الهالوجينات.", phys: "عنصر مشع يتوقع أن يكون صلباً.", chem: "آخر الهالوجينات المكتشفة حتى الآن.", riddle: "أنا العضو الجديد في عائلة الكلور والفلور، وأحمل اسم ولاية تينيسي.", img: "https://images-of-elements.com/tennessine.jpg", abundance: "تم تصنيع بضع ذرات فقط عام 2010.", melt: "350°C (مقدر)", boil: "610°C (مقدر)", density: "7.17 g/cm³ (مقدر)" },
+            { z: 118, n: 176, s: "Og", nAr: "أوجانيسون", group: "غازات نبيلة", shells: [2, 8, 18, 32, 32, 18, 8], spdf: "[Rn] 5f<sup>14</sup> 6d<sup>10</sup> 7s<sup>2</sup> 7p<sup>6</sup>", activity: 1, ionType: "noble", ionDesc: "آخر عناصر الجدول الدوري.", phys: "أثقل غاز نبيل، وربما يكون صلباً.", chem: "ينهي الدورة السابعة من الجدول الدوري.", riddle: "أنا الملك الأخير في الجدول، الرقم 118 وبدوني الجدول ناقص.", img: "https://images-of-elements.com/oganesson.jpg", abundance: "عنصر اصطناعي فائق الثقل (أثقل عنصر تم تخليقه).", melt: "غير محدد", boil: "غير محدد", density: "4.95 g/cm³ (مقدر)" }
+        ];
+        let scene, camera, renderer, controls, mainGroup, cloudGroup, nucleusGroup;
+
+        // دالة البحث المضافة
+        function handleSearch() {
+            const term = document.getElementById('elementSearch').value.toLowerCase().trim();
+            const resultsBox = document.getElementById('searchResults');
+            resultsBox.innerHTML = '';
+            
+            if (term.length === 0) {
+                resultsBox.style.display = 'none';
+                return;
+            }
+
+            const matches = elements.filter(el => 
+                el.nAr.includes(term) || el.s.toLowerCase().includes(term)
+            );
+            if (matches.length > 0) {
+                resultsBox.style.display = 'flex';
+                matches.forEach(el => {
+                    const div = document.createElement('div');
+                    div.className = 'search-item text-white text-[11px] font-bold';
+                    div.innerHTML = `<span>${el.nAr}</span><span class="text-sky-400 font-black text-sm" dir="ltr">${el.s}</span>`;
+                    div.onclick = () => 
+                    {
+                        updateElement(el.z);
+                        document.getElementById('elementSearch').value = '';
+                        resultsBox.style.display = 'none';
+                    };
+                    resultsBox.appendChild(div);
+                });
+            } else {
+                resultsBox.style.display = 'flex';
+                resultsBox.innerHTML = '<div class="p-3 text-center text-xs text-slate-400">لا توجد نتائج</div>';
+            }
+        }
+
+        // إخفاء نتائج البحث عند النقر خارجها
+        document.addEventListener('click', function(event) {
+            const searchBox = document.querySelector('.search-box');
+            const resultsBox = document.getElementById('searchResults');
+            if (searchBox && !searchBox.contains(event.target) && resultsBox) {
+                 resultsBox.style.display = 'none';
+            }
+        });
+        function initElements() {
+            scene = new THREE.Scene();
+            const container = document.getElementById('canvas-container');
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            camera.position.set(0, 2, 9);
+            mainGroup = new THREE.Group();
+            scene.add(mainGroup);
+            scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+            const pLight = new THREE.PointLight(0xffffff, 1.2);
+            pLight.position.set(5, 5, 5);
+            scene.add(pLight);
+            renderGrid();
+            updateElement(1);
+            animateElements();
+        }
+
+        function updateElement(z) {
+            const el = elements[z-1];
+            const atomicMass = el.z + el.n;
+            document.getElementById('nameAr').innerText = el.nAr;
+            document.getElementById('symbol').innerText = el.s;
+            document.getElementById('massDisplay').innerText = atomicMass;
+            document.getElementById('groupName').innerText = el.group;
+            document.getElementById('pVal').innerText = el.z;
+            document.getElementById('massVal').innerText = atomicMass;
+            document.getElementById('meltVal').innerText = el.melt;
+            document.getElementById('boilVal').innerText = el.boil;
+            document.getElementById('densityVal').innerText = el.density;
+            document.getElementById('abundanceVal').innerText = el.abundance;
+            document.getElementById('physDesc').innerText = el.phys;
+            document.getElementById('chemDesc').innerText = el.chem;
+            document.getElementById('riddleText').innerText = el.riddle;
+            document.getElementById('elImg').src = el.img;
+            document.getElementById('wikiLink').href = `https://ar.wikipedia.org/wiki/${el.nAr}`;
+            document.getElementById('atomicDisplay').innerText = el.z;
+            document.getElementById('spdfDisplay').innerHTML = el.spdf;
+            
+            const ionPanel = document.getElementById('ionLogic');
+            const typeLabel = el.ionType === "metal" ?
+"<span class='text-emerald-400 font-bold'>فلز (أيون موجب)</span>" : 
+                             el.ionType === "non-metal" ?
+"<span class='text-red-400 font-bold'>لا فلز (أيون سالب)</span>" :
+                             el.ionType === "noble" ?
+"<span class='text-purple-400 font-bold'>غاز نبيل</span>" :
+                             "<span class='text-amber-400 font-bold'>شبه فلز</span>";
+            ionPanel.innerHTML = `<div class="mb-2">${typeLabel}</div><p class="text-slate-300">${el.ionDesc}</p>`;
+            document.getElementById('activityLevel').innerText = el.activity + "%";
+            document.getElementById('activityFill').style.width = el.activity + "%";
+            updateShells(el);
+            update3D(el);
+        }
+
+        function updateShells(el) {
+            const container = document.getElementById('shellUI');
+            container.innerHTML = '';
+            el.shells.forEach((e, i) => {
+                const shellNames = ['K', 'L', 'M', 'N', 'O', 'P', 'Q'];
+                const capacity = 2 * Math.pow(i + 1, 2);
+                container.innerHTML += `<div class="flex items-center gap-3 mb-2"><span class="text-[9px] w-5 font-black text-slate-400">المدار ${shellNames[i] || i+1}</span><div class="flex-grow h-1.5 bg-white/5 rounded-full overflow-hidden"><div class="h-full bg-sky-500 shadow-[0_0_8px_#0ea5e9]" style="width: ${(e/capacity)*100}%"></div></div><span class="text-[9px] font-bold text-sky-300">${e}e</span></div>`;
+            });
+        }
+
+        function update3D(el) {
+            while(mainGroup.children.length) mainGroup.remove(mainGroup.children[0]);
+            nucleusGroup = new THREE.Group();
+            mainGroup.add(nucleusGroup);
+            const partGeo = new THREE.SphereGeometry(0.24, 12, 12);
+            for(let i=0; i<el.z; i++) {
+                const p = new THREE.Mesh(partGeo, new THREE.MeshPhongMaterial({ color: 0xff3e3e }));
+                p.position.set(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize().multiplyScalar(Math.random()*0.8);
+                nucleusGroup.add(p);
+            }
+            for(let i=0; i<el.n; i++) {
+                const n = new THREE.Mesh(partGeo, new THREE.MeshPhongMaterial({ color: 0x3b82f6 }));
+                n.position.set(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize().multiplyScalar(Math.random()*0.8);
+                nucleusGroup.add(n);
+            }
+            cloudGroup = new THREE.Group();
+            mainGroup.add(cloudGroup);
+            const colors = [0x0ea5e9, 0xf59e0b, 0x10b981, 0xa855f7, 0xef4444, 0x06b6d4, 0xec4899];
+            el.shells.forEach((electrons, i) => {
+                const radius = (i + 1) * 2.5 + 1;
+                const count = electrons * 1500; 
+                const geo = new THREE.BufferGeometry();
+                const pos = new Float32Array(count * 3);
+        
+                for(let j=0; j<count*3; j+=3) {
+                    const r = radius + (Math.random()-0.5)*0.8;
+                    const theta = Math.random()*Math.PI*2;
+                    const phi = Math.acos(2*Math.random()-1);
+         
+                    pos[j] = r * Math.sin(phi) * Math.cos(theta);
+                    pos[j+1] = r * Math.sin(phi) * Math.sin(theta);
+                    pos[j+2] = r * Math.cos(phi);
+                }
+        
+                geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      
+                cloudGroup.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: colors[i] || 0xffffff, size: 0.03, transparent: true, opacity: 0.4 })));
+                
+                const orbitGeo = new THREE.RingGeometry(radius, radius+0.05, 64);
+                const orbitMesh = new THREE.Mesh(orbitGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.05 }));
+                orbitMesh.rotation.x = Math.PI / 2;
+                mainGroup.add(orbitMesh);
+            });
+        }
+
+        function changeAtomic(s) {
+            let n = parseInt(document.getElementById('atomicDisplay').innerText) + s;
+            if(n >= 1 && n <= 118) updateElement(n);
+        }
+
+        function toggleMenu() {
+            const m = document.getElementById('periodicMenu');
+            m.style.display = m.style.display === 'flex' ? 'none' : 'flex';
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('gridItems');
+            grid.innerHTML = '';
+            
+            const groupLabels = {
+                1: '1A', 2: '2A', 3: '3B', 4: '4B', 5: '5B', 6: '6B',
+                7: '7B', 8: '8B', 9: '8B', 10: '8B', 11: '1B', 12: '2B',
+                13: '3A', 14: '4A', 15: '5A', 16: '6A', 17: '7A', 18: '8A'
+            };
+            for(let c = 1; c <= 18; c++) {
+                const header = document.createElement('div');
+                header.style.gridColumn = c;
+                header.style.gridRow = 1;
+                header.className = 'text-center text-sky-400 font-bold text-[12px] self-end pb-1';
+                header.innerText = groupLabels[c];
+                grid.appendChild(header);
+            }
+            
+            elements.forEach(el => {
+                const node = document.createElement('div');
+                const z = el.z;
+                let row = 1;
+                let col = 1;
+
+                if (z === 1) { row = 1; col = 1; }
+                else if (z === 2) { row = 1; col = 18; }
+                else if (z >= 3 && z <= 4) { row = 2; col = z - 2; }
+         
+                else if (z >= 5 && z <= 10) { row = 2; col = z + 8; }
+                else if (z >= 11 && z <= 12) { row = 3; col = z - 10; }
+                else if (z >= 13 && z <= 18) { row = 3; col = z; 
+                }
+         
+                else if (z >= 19 && z <= 36) { row = 4; col = z - 18; }
+                else if (z >= 37 && z <= 54) { row = 5; col = z - 36; }
+                else if (z >= 55 && z <= 56) { row = 6; col = z - 54; } 
+      
+                else if (z >= 57 && z <= 71) { row = 9; col = z - 57 + 3; } 
+                else if (z >= 72 && z <= 86) { row = 6; col = z - 72 + 4;
+                }
+                else if (z >= 87 && z <= 88) { row = 7;
+                col = z - 86; }
+                else if (z >= 89 && z <= 103) { row = 10;
+                col = z - 89 + 3; } 
+                else if (z >= 104 && z <= 118) { row = 7;
+                col = z - 104 + 4; }
+
+                row += 1;
+                let typeClass = '';
+                if(el.ionType === 'metal') { typeClass = 'type-metal';
+                } 
+                else if(el.ionType === 'metalloid') { typeClass = 'type-metalloid';
+                } 
+                else { typeClass = 'type-nonmetal';
+                }
+                
+                node.className = `periodic-cell ${typeClass}`;
+                node.style.gridColumn = col;
+                node.style.gridRow = row;
+                if(row === 10) node.style.marginTop = '20px';
+                node.innerHTML = `
+                    <div class="absolute top-1 left-1 text-[8px] font-bold text-sky-500 opacity-80">${el.z}</div>
+                    <div class="text-sm font-black text-white">${el.s}</div>
+                `;
+                node.onclick = () => { updateElement(el.z); toggleMenu(); };
+                grid.appendChild(node);
+            });
+        }
+
+        function animateElements() {
+            requestAnimationFrame(animateElements);
+            if(controls) controls.update();
+            if(nucleusGroup) {
+                nucleusGroup.rotation.y += 0.005;
+                nucleusGroup.rotation.x += 0.002;
+            }
+            if(cloudGroup) cloudGroup.children.forEach((c, i) => { 
+                c.rotation.y += 0.002 * (i % 2 === 0 ? 1 : -1); 
+                c.rotation.z += 0.001;
+            });
+            if(renderer && scene && camera) renderer.render(scene, camera);
+        }
+
+        initElements();
+        window.addEventListener('resize', () => {
+            if(camera && renderer && document.getElementById('elements-app').style.display !== 'none') {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        });
+        /* ----------------------------------------------------
+           أكواد تطبيق: محلل الأطياف الذري
+           ---------------------------------------------------- */
+        
+        // بناء المدارات برمجياً بدلاً من document.write لتجنب مسح الصفحة
+        const orbitsContainer = document.getElementById('orbits-container');
+        const orbitLettersList = ['K', 'L', 'M', 'N', 'O', 'P', 'Q'];
+        let orbitsHTML = '';
+        for(let i=1; i<=7; i++) {
+            orbitsHTML += `
+            <div class="orbit" style="
+                width:${i*80}px; 
+                height:${i*80}px; 
+                opacity: ${1 - (i*0.05)}; 
+                position: absolute; 
+                top: 50%; 
+                left: 50%; 
+                transform: translate(-50%, -50%); 
+                border-radius: 50%;
+                display: flex;
+                justify-content: center;
+                align-items: flex-start;
+            ">
+                <div class="orbit-label" style="margin-top: -10px;">${orbitLettersList[i-1]}</div>
+            </div>`;
+        }
+        orbitsContainer.innerHTML = orbitsHTML;
+        const colorsData = {
+            "3-2": { name: "أحمر متوهج (H-Alpha)", hex: "#ff3333", vis: "مرئي بوضوح", text: "أبيض" },
+            "4-2": { name: "سماوي (H-Beta)", hex: "#00e5ff", vis: "مرئي بوضوح", text: "أسود" },
+            "5-2": { name: "أزرق (H-Gamma)", hex: "#2962ff", vis: "مرئي بوضوح", text: "أبيض" },
+            "6-2": { name: "بنفسجي (H-Delta)", hex: "#aa00ff", vis: "مرئي (خافت)", text: "أبيض" 
+            },
+            "7-2": { name: "بنفسجي عميق", hex: "#6200ea", vis: "مرئي بصعوبة", text: "أبيض" }
+        };
+        function updateSpectra() {
+            const n1 = parseInt(document.getElementById('start-n').value);
+            const n2 = parseInt(document.getElementById('end-n').value);
+            const p = document.getElementById('pendulum');
+            const glow = document.getElementById('emission-glow');
+            
+            const radius1 = n1 * 80;
+            const radius2 = n2 * 80;
+            p.style.setProperty('--r1', radius1 + 'px');
+            p.style.setProperty('--r2', radius2 + 'px');
+            const minRadius = Math.min(radius1, radius2) / 2;
+            const maxRadius = Math.max(radius1, radius2) / 2;
+            
+            document.documentElement.style.setProperty('--glow-in', minRadius + 'px');
+            document.documentElement.style.setProperty('--glow-out', maxRadius + 'px');
+
+            const boxOut = document.getElementById('box-out');
+            const boxIn = document.getElementById('box-in');
+            const arrOut = document.getElementById('arr-out');
+            const arrIn = document.getElementById('arr-in');
+            const tag = document.getElementById('color-tag');
+
+            glow.style.opacity = "0";
+
+            if (n1 < n2) { 
+                boxOut.className = "indicator-circle active-signal";
+                boxIn.className = "indicator-circle";
+                arrOut.style.display = "block"; arrIn.style.display = "none";
+                displayResult("امتصاص طاقة (إثارة)", "فراغ طيفي (لا يوجد ضوء)", "غير مرئي", "#333", "أبيض");
+                document.documentElement.style.setProperty('--emit-color', 'rgba(255, 51, 102, 0.15)');
+                glow.style.opacity = "1";
+
+            } else if (n1 > n2) { 
+                boxIn.className = "indicator-circle active-signal";
+                boxOut.className = "indicator-circle";
+                arrIn.style.display = "block"; arrOut.style.display = "none";
+                
+                if (n2 === 1) {
+                    displayResult("سلسلة لايمان", "أشعة فوق بنفسجية (UV)", "غير مرئي بالعين", "#ffffff", "أسود");
+                    document.documentElement.style.setProperty('--emit-color', 'rgba(255,255,255,0.2)');
+                    glow.style.opacity = "1";
+                } else if (n2 === 2) {
+                    const data = colorsData[`${n1}-${n2}`] ||
+                    { name: "طيف مرئي", hex: "#00e5ff", vis: "مرئي", text: "أسود" };
+                    displayResult("سلسلة بالمر", data.name, data.vis, data.hex, data.text);
+                    document.documentElement.style.setProperty('--emit-color', data.hex + '55'); 
+                    glow.style.opacity = "1";
+                } else {
+                    displayResult("سلسلة باشين", "أشعة تحت حمراء (IR)", "غير مرئي (حرارة)", "#ff3366", "أبيض");
+                    document.documentElement.style.setProperty('--emit-color', 'rgba(255, 51, 102, 0.2)');
+                    glow.style.opacity = "1";
+                }
+            } else { 
+                boxOut.className = boxIn.className = "indicator-circle";
+                arrOut.style.display = arrIn.style.display = "none";
+                tag.style.display = "none";
+                displayResult("مستقر", "لا يوجد انتقال", "---", "transparent", "transparent");
+                document.getElementById('result-card').style.borderTopColor = "var(--border-light)";
+            }
+
+            p.style.animation = 'none'; p.offsetHeight;
+            p.style.animation = 'quantum-swing 3s ease-in-out infinite';
+        }
+
+        function displayResult(series, res, vis, hex, textColor) {
+            document.getElementById('series-name').innerText = series;
+            document.getElementById('color-name').innerText = res;
+            document.getElementById('visibility').innerText = vis;
+            
+            const tag = document.getElementById('color-tag');
+            if(hex !== "transparent") {
+                tag.style.display = "inline-block";
+                tag.innerText = res; 
+                tag.style.backgroundColor = hex; tag.style.color = textColor;
+                document.getElementById('result-card').style.borderTopColor = hex;
+                document.getElementById('result-card').style.boxShadow = `0 10px 30px ${hex}22`;
+            } else {
+                tag.style.display = "none";
+                document.getElementById('result-card').style.boxShadow = "none";
+            }
+        }
+
+        /* ----------------------------------------------------
+           أكواد تطبيق: المركبات والشقوق
+           ---------------------------------------------------- */
+        
+        // بيانات الشقوق القاعدية من الجدول المرفق
+        const radicalData = {
+            Ag1: { name: "الفضة", group: "الأولى", basic: { reagent: "Dil. HCl", obs: "راسب أبيض (AgCl)", liq: "#fff", ppt: "#fff" }, confirm: { reagent: "NaOH", obs: "راسب رمادي", liq: "#fff", ppt: "#808080" } },
+            Pb2: { name: "الرصاص", group: "الأولى", basic: { reagent: "Dil. HCl", obs: "راسب أبيض (PbCl₂)", liq: "#fff", ppt: "#fff" }, confirm: { reagent: "NaOH", obs: "راسب أبيض", liq: "#fff", ppt: "#fff" } },
+            Hg2_1: { name: "الزئبقوز", group: "الأولى", basic: { reagent: "Dil. HCl", obs: "راسب أبيض (Hg₂Cl₂)", liq: "#fff", ppt: "#fff" }, confirm: { reagent: "NaOH", obs: "راسب أسود", liq: "#fff", ppt: "#000" } },
+            Cu2: { name: "النحاس II", group: "الثانية", basic: { reagent: "Dil. HCl + (NH₄)₂S", obs: "راسب أسود (CuS)", liq: "#add8e6", ppt: "#000" }, confirm: { reagent: "NaOH", obs: "راسب أزرق", liq: "#fff", ppt: "#0000ff" } },
+            Cd2: { name: "الكادميوم", group: "الثانية", basic: { reagent: "HCl + H₂S", obs: "راسب أصفر (CdS)", liq: "#fff", ppt: "#ffd700" }, confirm: { reagent: "NaOH", obs: "راسب أبيض", liq: "#fff", ppt: "#fff" } },
+            Hg2_2: { name: "الزئبقيك", group: "الثانية", basic: { reagent: "Dil. HCl + (NH₄)₂S", obs: "راسب أسود (HgS)", liq: "#fff", ppt: "#000" }, confirm: { reagent: "NaOH", obs: "راسب بني محمر", liq: "#fff", ppt: "#a52a2a" } },
+            Fe3: { name: "الحديد III", group: "الثالثة", basic: { reagent: "NH₄Cl + NH₄OH", obs: "راسب بني (Fe(OH)₃)", liq: "#fdf5e6", ppt: "#8b4513" }, confirm: { reagent: "NaOH", obs: "راسب بني", liq: "#fff", ppt: "#8b4513" } },
+            Al3: { name: "الألومنيوم", group: "الثالثة", basic: { reagent: "NH₄Cl + NH₄OH", obs: "راسب أبيض جيلاتيني", liq: "#fff", ppt: "#f0f0f0" }, confirm: { reagent: "NaOH", obs: "راسب أبيض", liq: "#fff", ppt: "#f0f0f0" } },
+            Cr3: { name: "الكروم", group: "الثالثة", basic: { reagent: "NH₄Cl + NH₄OH", obs: "راسب أخضر مصفر", liq: "#fff", ppt: "#9acd32" }, confirm: { reagent: "NaOH", obs: "راسب أخضر مصفر", liq: "#fff", ppt: "#9acd32" } },
+            Zn2: { name: "الخارصين", group: "الرابعة", basic: { reagent: "NH₄Cl + NH₄OH + (NH₄)₂S", obs: "راسب أبيض (ZnS)", liq: "#fff", ppt: "#fff" }, confirm: { reagent: "NaOH", obs: "راسب أبيض", liq: "#fff", ppt: "#fff" } },
+            Ni2: { name: "النيكل", group: "الرابعة", basic: { reagent: "NH₄Cl + NH₄OH + (NH₄)₂S", obs: "راسب أسود (NiS)", liq: "#fff", ppt: "#000" }, confirm: { reagent: "NaOH", obs: "راسب أخضر", liq: "#fff", ppt: "#008000" } },
+            Mn2: { name: "المنجنيز", group: "الرابعة", basic: { reagent: "NH₄Cl + NH₄OH + (NH₄)₂S", obs: "راسب وردي (Puff)", liq: "#fff", ppt: "#ffc0cb" }, confirm: { reagent: "NaOH", obs: "راسب وردي", liq: "#fff", ppt: "#ffc0cb" } },
+            Ba2: { name: "الباريوم", group: "الخامسة", basic: { reagent: "NH₄Cl + NH₄OH + (NH₄)₂CO₃", obs: "راسب أبيض فوري", liq: "#fff", ppt: "#fff" }, confirm: { reagent: "Dil. H₂SO₄", obs: "راسب أبيض فوري", liq: "#fff", ppt: "#fff" } },
+            Ca2: { name: "الكالسيوم", group: "الخامسة", basic: { reagent: "NH₄Cl + NH₄OH + (NH₄)₂CO₃", obs: "راسب أبيض", liq: "#fff", ppt: "#fff" }, confirm: { reagent: "Dil. H₂SO₄", obs: "لا يوجد راسب", liq: "#fff", ppt: "transparent" } },
+            Sr2: { name: "السترنشيوم", group: "الخامسة", basic: { reagent: "NH₄Cl + NH₄OH + (NH₄)₂CO₃", obs: "راسب أبيض متأخر", liq: "#fff", ppt: "#fff" }, confirm: { reagent: "Dil. H₂SO₄", obs: "راسب أبيض متأخر", liq: "#fff", ppt: "#fff" } },
+            Mg2: { name: "الماغنسيوم", group: "السادسة", basic: { reagent: "AgNO₃", obs: "راسب أبيض او مصفر", liq: "#fff", ppt: "#fff00" }, confirm: { reagent: "CuCO₃", obs: "لا يوجد راسب", liq: "#fff", ppt: "transparent" } },
+            Na1: { name: "الصوديوم", group: "السادسة", basic: { reagent: "AgNO₃", obs: "راسب أبيض او مصفر", liq: "#fff", ppt: "#fff00" }, confirm: { reagent: "CuCO₃", obs: "راسب سماوي", liq: "#fff", ppt: "#00ffff" } },
+            K1: { name: "البوتاسيوم", group: "السادسة", basic: { reagent: "AgNO₃", obs: "راسب أبيض او مصفر", liq: "#fff", ppt: "#ffff00" }, confirm: { reagent: "CuCO₃", obs: "راسب بني", liq: "#fff", ppt: "#8b4513" } }
+        };
+
+        // بيانات الشقوق الحامضية من الجدول المرفق
+        const acidicData = {
+            CO3: { name: "الكربونات", group: "HCl المخفف", basic: { reagent: "Solid Salt + Dil. HCl", obs: "فوران سريع وتصاعد غاز CO₂", liq: "#f8f9fa", ppt: "bubbles" }, confirm: { reagent: "Ph.ph solution", obs: "لون بنفسجي", liq: "#ff00ff", ppt: "transparent" } },
+            HCO3: { name: "البيكربونات", group: "HCl المخفف", basic: { reagent: "Solid Salt + Dil. HCl", obs: "فوران سريع وتصاعد غاز CO₂", liq: "#f8f9fa", ppt: "bubbles" }, confirm: { reagent: "Ph.ph solution", obs: "عديم اللون", liq: "#fff", ppt: "transparent" } },
+            S: { name: "الكبريتيد", group: "HCl المخفف", basic: { reagent: "Dil. HCl", obs: "غاز H₂S يسود خلات الرصاص", liq: "#fff", ppt: "transparent" }, confirm: { reagent: "AgNO₃", obs: "راسب أسود (Ag₂S)", liq: "#fff", ppt: "#000" } },
+            Cl: { name: "الكلوريد", group: "H₂SO₄ المركز", basic: { reagent: "Conc. H₂SO₄", obs: "سحب بيضاء مع NH₄OH", liq: "#fff", ppt: "transparent" }, confirm: { reagent: "AgNO₃", obs: "راسب أبيض يذوب في النشادر", liq: "#fff", ppt: "#fff" } },
+            Br: { name: "البروميد", group: "H₂SO₄ المركز", basic: { reagent: "Conc. H₂SO₄", obs: "أبخرة برتقالية", liq: "#ffa500", ppt: "transparent" }, confirm: { reagent: "AgNO₃", obs: "راسب أبيض مصفر", liq: "#fff", ppt: "#fffff0" } },
+            I: { name: "اليوديد", group: "H₂SO₄ المركز", basic: { reagent: "Conc. H₂SO₄", obs: "أبخرة بنفسجية/سوداء", liq: "#4b0082", ppt: "transparent" }, confirm: { reagent: "AgNO₃", obs: "راسب أصفر باهت", liq: "#fff", ppt: "#ffff00" } },
+            PO4: { name: "الفوسفات", group: "BaCl₂", basic: { reagent: "Salt Sol + BaCl₂", obs: "راسب أبيض يذوب في HCl", liq: "#fff", ppt: "#fff" }, confirm: { reagent: "AgNO₃", obs: "راسب أصفر", liq: "#fff", ppt: "#ffff00" } },
+            SO4: { name: "الكبريتات", group: "BaCl₂", basic: { reagent: "Salt Sol + BaCl₂", obs: "راسب أبيض لا يذوب في HCl", liq: "#fff", ppt: "#fff" }, confirm: { reagent: "AgNO₃", obs: "راسب أبيض", liq: "#fff", ppt: "#fff" } }
+        };
+
+        function showTab(id) {
+            document.querySelectorAll('#compounds-app .tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('#compounds-app .tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function createBubbles(show) {
+            const container = document.getElementById('bubbles');
+            container.innerHTML = '';
+            if (!show) { container.style.display = 'none'; return;
+            }
+            container.style.display = 'block';
+            for(let i=0; i<15; i++) {
+                let b = document.createElement('div');
+                b.className = 'bubble';
+                let size = Math.random() * 8 + 4;
+                b.style.width = size + 'px';
+                b.style.height = size + 'px';
+                b.style.left = Math.random() * 100 + '%';
+                b.style.animationDelay = Math.random() * 1 + 's';
+                container.appendChild(b);
+            }
+        }
+
+        function updateRadicalTest() {
+            const rad = radicalData[document.getElementById('radicalSelect').value];
+            const test = rad[document.getElementById('testType').value];
+            document.getElementById('radicalName').innerText = rad.name;
+            document.getElementById('groupTag').innerText = "المجموعة: " + rad.group;
+            document.getElementById('reagentName').innerText = test.reagent;
+            document.getElementById('observationText').innerText = test.obs;
+            document.getElementById('liquidFill').style.background = test.liq;
+            document.getElementById('precipitateFill').style.background = test.ppt;
+            document.getElementById('precipitateFill').style.height = test.ppt === 'transparent' ? '0%' : '30%';
+        }
+
+        function updateAcidicTest() {
+            const acid = acidicData[document.getElementById('acidicSelect').value];
+            const test = acid[document.getElementById('acidicTestType').value];
+            document.getElementById('acidicName').innerText = acid.name;
+            document.getElementById('acidicGroupTag').innerText = "المجموعة: " + acid.group;
+            document.getElementById('acidicReagentName').innerText = test.reagent;
+            document.getElementById('acidicObservationText').innerText = test.obs;
+            document.getElementById('acidicLiquidFill').style.background = test.liq;
+            
+            if(test.ppt === 'bubbles') {
+                document.getElementById('acidicPrecipitateFill').style.height = '0%';
+                createBubbles(true);
+            } else {
+                createBubbles(false);
+                document.getElementById('acidicPrecipitateFill').style.background = test.ppt;
+                document.getElementById('acidicPrecipitateFill').style.height = test.ppt === 'transparent' ? '0%' : '30%';
+            }
+        }
+
+        function getGCD(a, b) { return b == 0 ?
+            a : getGCD(b, a % b); }
+        function formatSub(text) { return text.replace(/(\d+)/g, '<sub>$1</sub>');
+        }
+        
+        function calculate() {
+            const cVal = document.getElementById('cation').value.split(',');
+            const aVal = document.getElementById('anion').value.split(',');
+            const m = parseFloat(document.getElementById('mass').value) || 0;
+            const cat = cVal[0], catZ = parseInt(cVal[1]), catM = parseFloat(cVal[2]);
+            const ani = aVal[0], aniZ = parseInt(aVal[1]), aniM = parseFloat(aVal[2]);
+            const common = getGCD(catZ, aniZ);
+            const catSub = aniZ / common;
+            const aniSub = catZ / common;
+            const diatomics = ['O', 'Cl', 'F', 'Br', 'I', 'N', 'S'];
+            let cCoef, aCoef, rCoef;
+            let aniForm = formatSub(ani);
+            if (diatomics.includes(ani)) {
+                aniForm = `${ani}<sub>2</sub>`;
+                if ((aniSub % 2) !== 0) { rCoef = 2; aCoef = aniSub; cCoef = 2 * catSub;
+                } 
+                else { rCoef = 1;
+                aCoef = aniSub / 2; cCoef = catSub; }
+            } else { 
+                cCoef = catSub;
+                aCoef = aniSub; rCoef = 1; 
+            }
+            
+            const comp = (catSub > 1 ? (cat.length > 2 ? `(${formatSub(cat)})` : formatSub(cat)) + `<sub>${catSub}</sub>` : formatSub(cat)) + 
+                         (aniSub > 1 ? (ani.length > 2 ? `(${formatSub(ani)})` : formatSub(ani)) + `<sub>${aniSub}</sub>` : formatSub(ani));
+            const formatCoefText = (val) => val > 1 ? `<span style="color:#fcbf49; margin-right:5px;">${val}</span>` : "";
+            document.getElementById('fullEquation').innerHTML = `${formatCoefText(cCoef)}${formatSub(cat)} + ${formatCoefText(aCoef)}${aniForm} <span class="arrow">→</span> ${formatCoefText(rCoef)}${comp}`;
+            const molarMass = (catM * catSub) + (aniM * aniSub);
+            const n = m / molarMass;
+            const N = n * 6.022e23;
+            document.getElementById('resM').innerText = `n = ${n.toFixed(3)} mol`;
+            document.getElementById('resN').innerText = `N = ${N.toExponential(2)}`;
+        }
+
+        // تهيئة مبدئية لبيانات المركبات
+        calculate();
+        updateRadicalTest(); updateAcidicTest();
+
+
+</script>
+<script>
+    // تهيئة محرك الصوت في المتصفح
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    // 1. دالة لتوليد صوت نقرة واجهة علمية (سريع ونقي)
+    function playSciClick() {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+
+        // استخدام موجة جيبية لصوت نقي يشبه قطرة الماء أو النقر الرقمي
+        oscillator.type = 'sine'; 
+        
+        // يبدأ التردد من 800 هرتز ويرتفع لـ 1200 هرتز في جزء من الثانية
+        oscillator.frequency.setValueAtTime(800, audioCtx.currentTime);
+        oscillator.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+
+        // التحكم في مستوى الصوت ليكون هادئاً ومريحاً للأذن
+        gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        oscillator.start();
+        oscillator.stop(audioCtx.currentTime + 0.1);
+    }
+
+    // 2. دالة لتوليد صوت تأكيد (مثل دمج العناصر أو تغيير التطبيق)
+    function playSciAction() {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+
+        // موجة مثلثية تعطي صوتاً أعمق قليلاً
+        oscillator.type = 'triangle'; 
+        oscillator.frequency.setValueAtTime(400, audioCtx.currentTime);
+        oscillator.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.2);
+
+        gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        oscillator.start();
+        oscillator.stop(audioCtx.currentTime + 0.2);
+    }
+
+    // 3. ربط الأصوات بجميع النقرات في التطبيق
+    document.addEventListener('DOMContentLoaded', () => {
+        document.body.addEventListener('click', function(e) {
+            // التحقق مما إذا كان العنصر الذي تم النقر عليه زر أو قائمة منسدلة أو جزء من الجدول
+            const isButton = e.target.closest('button');
+            const isSelect = e.target.closest('select');
+            const isTab = e.target.closest('.tab-btn'); // افتراض أن أزرار التنقل لها هذه الفئة
+            const isElementCell = e.target.closest('td') || e.target.closest('.element-box'); // خلايا العناصر الكيميائية
+            
+            // إذا كان النقر على زر تفاعل رئيسي (مثل زر بناء المركب)
+            if (isButton && (isButton.id === 'buildCompoundBtn' || isButton.innerText.includes('مركب'))) {
+                playSciAction();
+            } 
+            // إذا كان النقر على أي عنصر تفاعلي آخر
+            else if (isButton || isSelect || isTab || isElementCell) {
+                playSciClick();
+            }
+        });
+    });
+
+    </script>
+</body>
+</html>
